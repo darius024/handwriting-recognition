@@ -1,0 +1,669 @@
+"""
+REST API Server for Handwriting Recognition
+
+Flask-based API that bridges the C# frontend with the Python ML backend.
+
+Endpoints:
+    POST /api/samples/upload     - Upload handwriting samples for a user
+    POST /api/train              - Start training for a user
+    GET  /api/train/status       - Get training status
+    POST /api/predict            - Predict character from image
+    POST /api/predict/text       - Predict text from image with multiple chars
+    GET  /api/users              - List available user profiles
+    GET  /api/models             - List trained models
+
+Author: Aron Darius-Ioan
+"""
+
+import os
+import io
+import json
+import base64
+import threading
+import traceback
+from datetime import datetime
+from pathlib import Path
+from typing import Dict, Any, Optional
+
+import cv2
+import numpy as np
+from flask import Flask, request, jsonify, send_file
+from flask_cors import CORS
+
+# Import our modules
+from dataset_generator import DatasetGenerator, normalize_label
+from train import train as train_model
+from inference import HandwritingRecognizer, segment_characters
+from config import BACKEND_ROOT, RAW_DATA_DIR, PROCESSED_DATA_DIR, MODELS_DIR
+
+
+# =============================================================================
+# FLASK APP SETUP
+# =============================================================================
+
+app = Flask(__name__)
+CORS(app)  # Enable CORS for frontend communication
+
+# Configuration
+app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB max upload
+app.config['JSON_SORT_KEYS'] = False
+
+
+# =============================================================================
+# GLOBAL STATE
+# =============================================================================
+
+# Training status tracking
+training_status: Dict[str, Dict[str, Any]] = {}
+
+# Loaded recognizers cache
+recognizers: Dict[str, HandwritingRecognizer] = {}
+
+
+# =============================================================================
+# UTILITY FUNCTIONS
+# =============================================================================
+
+def get_user_raw_dir(username: str) -> Path:
+    """Get the raw data directory for a user."""
+    return RAW_DATA_DIR / username
+
+
+def get_user_dataset_dir(username: str) -> Path:
+    """Get the processed dataset directory for a user."""
+    return PROCESSED_DATA_DIR / f"{username}_dataset"
+
+
+def get_user_model_dir(username: str) -> Path:
+    """Get the model directory for a user."""
+    return MODELS_DIR / f"{username}_model"
+
+
+def decode_base64_image(base64_string: str) -> np.ndarray:
+    """Decode a base64 image string to numpy array."""
+    # Remove data URL prefix if present
+    if ',' in base64_string:
+        base64_string = base64_string.split(',')[1]
+    
+    # Decode base64
+    image_bytes = base64.b64decode(base64_string)
+    
+    # Convert to numpy array
+    nparr = np.frombuffer(image_bytes, np.uint8)
+    image = cv2.imdecode(nparr, cv2.IMREAD_UNCHANGED)
+    
+    return image
+
+
+def save_image(image: np.ndarray, path: Path):
+    """Save an image to disk."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(path), image)
+
+
+def get_recognizer(username: str) -> Optional[HandwritingRecognizer]:
+    """Get or load a recognizer for a user."""
+    if username in recognizers:
+        return recognizers[username]
+    
+    model_dir = get_user_model_dir(username)
+    model_path = model_dir / 'best_model.keras'
+    
+    if not model_path.exists():
+        return None
+    
+    try:
+        recognizer = HandwritingRecognizer(
+            model_path=str(model_path),
+            labels_path=str(model_dir / 'labels.json')
+        )
+        recognizers[username] = recognizer
+        return recognizer
+    except Exception as e:
+        print(f"Error loading model for {username}: {e}")
+        return None
+
+
+# =============================================================================
+# API ENDPOINTS - SAMPLES
+# =============================================================================
+
+@app.route('/api/samples/upload', methods=['POST'])
+def upload_samples():
+    """
+    Upload handwriting samples for a user.
+    
+    Request JSON:
+    {
+        "username": "JohnDoe",
+        "samples": {
+            "a": "base64_image_data",
+            "b": "base64_image_data",
+            ...
+        }
+    }
+    
+    OR multipart/form-data with files.
+    """
+    try:
+        # Handle JSON request
+        if request.is_json:
+            data = request.get_json()
+            username = data.get('username')
+            samples = data.get('samples', {})
+            
+            if not username:
+                return jsonify({'error': 'Username is required'}), 400
+            
+            user_dir = get_user_raw_dir(username)
+            saved_count = 0
+            
+            for char_label, image_data in samples.items():
+                # Normalize label for filesystem
+                safe_label = normalize_label(char_label)
+                
+                # Decode image
+                try:
+                    image = decode_base64_image(image_data)
+                except Exception as e:
+                    print(f"Error decoding image for {char_label}: {e}")
+                    continue
+                
+                # Save image
+                char_dir = user_dir / safe_label
+                image_path = char_dir / f"{safe_label}.png"
+                save_image(image, image_path)
+                saved_count += 1
+            
+            return jsonify({
+                'success': True,
+                'message': f'Saved {saved_count} samples for user {username}',
+                'username': username,
+                'samples_saved': saved_count
+            })
+        
+        # Handle multipart form data
+        else:
+            username = request.form.get('username')
+            if not username:
+                return jsonify({'error': 'Username is required'}), 400
+            
+            user_dir = get_user_raw_dir(username)
+            saved_count = 0
+            
+            for char_label, file in request.files.items():
+                safe_label = normalize_label(char_label)
+                
+                # Read and decode image
+                file_bytes = file.read()
+                nparr = np.frombuffer(file_bytes, np.uint8)
+                image = cv2.imdecode(nparr, cv2.IMREAD_UNCHANGED)
+                
+                if image is not None:
+                    char_dir = user_dir / safe_label
+                    image_path = char_dir / f"{safe_label}.png"
+                    save_image(image, image_path)
+                    saved_count += 1
+            
+            return jsonify({
+                'success': True,
+                'message': f'Saved {saved_count} samples for user {username}',
+                'username': username,
+                'samples_saved': saved_count
+            })
+    
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/samples/<username>', methods=['GET'])
+def get_user_samples(username: str):
+    """Get list of samples for a user."""
+    try:
+        user_dir = get_user_raw_dir(username)
+        
+        if not user_dir.exists():
+            return jsonify({'error': f'User {username} not found'}), 404
+        
+        samples = {}
+        for char_dir in user_dir.iterdir():
+            if char_dir.is_dir():
+                images = list(char_dir.glob('*.png'))
+                samples[char_dir.name] = len(images)
+        
+        return jsonify({
+            'username': username,
+            'total_characters': len(samples),
+            'samples': samples
+        })
+    
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# =============================================================================
+# API ENDPOINTS - TRAINING
+# =============================================================================
+
+def run_training_pipeline(username: str, samples_per_char: int = 200, epochs: int = 50):
+    """Background training pipeline."""
+    try:
+        training_status[username] = {
+            'status': 'generating_dataset',
+            'progress': 0,
+            'message': 'Generating augmented dataset...',
+            'started_at': datetime.now().isoformat()
+        }
+        
+        # Step 1: Generate dataset
+        source_dir = get_user_raw_dir(username)
+        output_dir = get_user_dataset_dir(username)
+        
+        generator = DatasetGenerator(
+            source_dir=str(source_dir),
+            output_dir=str(output_dir),
+            samples_per_char=samples_per_char,
+            target_size=(64, 64),
+            grayscale=True
+        )
+        
+        stats = generator.generate(show_progress=False)
+        
+        training_status[username].update({
+            'status': 'training',
+            'progress': 30,
+            'message': f'Training model on {stats["total_samples"]} samples...',
+            'dataset_stats': {
+                'total_samples': stats['total_samples'],
+                'num_classes': stats['num_classes']
+            }
+        })
+        
+        # Step 2: Train model
+        model_dir = get_user_model_dir(username)
+        
+        results = train_model(
+            dataset_dir=str(output_dir),
+            output_dir=str(model_dir),
+            model_name='handwriting',
+            epochs=epochs,
+            batch_size=32,
+            learning_rate=1e-3,
+        )
+        
+        # Clear cached recognizer if exists
+        if username in recognizers:
+            del recognizers[username]
+        
+        training_status[username].update({
+            'status': 'completed',
+            'progress': 100,
+            'message': 'Training completed successfully!',
+            'completed_at': datetime.now().isoformat(),
+            'results': {
+                'test_accuracy': results['test_metrics']['accuracy'],
+                'top3_accuracy': results['test_metrics']['top3_accuracy'],
+                'model_path': results['model_path']
+            }
+        })
+    
+    except Exception as e:
+        traceback.print_exc()
+        training_status[username] = {
+            'status': 'error',
+            'progress': 0,
+            'message': f'Training failed: {str(e)}',
+            'error': str(e)
+        }
+
+
+@app.route('/api/train', methods=['POST'])
+def start_training():
+    """
+    Start training for a user.
+    
+    Request JSON:
+    {
+        "username": "JohnDoe",
+        "samples_per_char": 200,  // optional
+        "epochs": 50              // optional
+    }
+    """
+    try:
+        data = request.get_json()
+        username = data.get('username')
+        samples_per_char = data.get('samples_per_char', 200)
+        epochs = data.get('epochs', 50)
+        
+        if not username:
+            return jsonify({'error': 'Username is required'}), 400
+        
+        # Check if user has samples
+        user_dir = get_user_raw_dir(username)
+        if not user_dir.exists():
+            return jsonify({'error': f'No samples found for user {username}'}), 404
+        
+        # Check if already training
+        if username in training_status:
+            status = training_status[username].get('status')
+            if status in ['generating_dataset', 'training']:
+                return jsonify({
+                    'error': f'Training already in progress for {username}',
+                    'status': training_status[username]
+                }), 409
+        
+        # Start training in background
+        thread = threading.Thread(
+            target=run_training_pipeline,
+            args=(username, samples_per_char, epochs)
+        )
+        thread.start()
+        
+        return jsonify({
+            'success': True,
+            'message': f'Training started for {username}',
+            'username': username
+        })
+    
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/train/status/<username>', methods=['GET'])
+def get_training_status(username: str):
+    """Get training status for a user."""
+    if username not in training_status:
+        # Check if model exists
+        model_path = get_user_model_dir(username) / 'best_model.keras'
+        if model_path.exists():
+            return jsonify({
+                'username': username,
+                'status': 'ready',
+                'message': 'Model is trained and ready',
+                'model_exists': True
+            })
+        return jsonify({
+            'username': username,
+            'status': 'not_started',
+            'message': 'Training has not been started',
+            'model_exists': False
+        })
+    
+    return jsonify({
+        'username': username,
+        **training_status[username]
+    })
+
+
+# =============================================================================
+# API ENDPOINTS - PREDICTION
+# =============================================================================
+
+@app.route('/api/predict', methods=['POST'])
+def predict_character():
+    """
+    Predict a single character from an image.
+    
+    Request JSON:
+    {
+        "username": "JohnDoe",
+        "image": "base64_image_data"
+    }
+    
+    OR multipart/form-data with 'image' file.
+    """
+    try:
+        # Get username and image
+        if request.is_json:
+            data = request.get_json()
+            username = data.get('username')
+            image_data = data.get('image')
+            
+            if not image_data:
+                return jsonify({'error': 'Image is required'}), 400
+            
+            image = decode_base64_image(image_data)
+        else:
+            username = request.form.get('username')
+            file = request.files.get('image')
+            
+            if not file:
+                return jsonify({'error': 'Image file is required'}), 400
+            
+            file_bytes = file.read()
+            nparr = np.frombuffer(file_bytes, np.uint8)
+            image = cv2.imdecode(nparr, cv2.IMREAD_UNCHANGED)
+        
+        if not username:
+            return jsonify({'error': 'Username is required'}), 400
+        
+        # Get recognizer
+        recognizer = get_recognizer(username)
+        if recognizer is None:
+            return jsonify({
+                'error': f'No trained model found for {username}. Please train first.'
+            }), 404
+        
+        # Predict
+        results = recognizer.predict_with_confidence(image, top_k=5)
+        
+        return jsonify({
+            'success': True,
+            'prediction': results[0][0],
+            'confidence': results[0][1],
+            'top_5': [{'label': label, 'confidence': conf} for label, conf in results]
+        })
+    
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/predict/text', methods=['POST'])
+def predict_text():
+    """
+    Predict text from an image containing multiple characters.
+    
+    Request JSON:
+    {
+        "username": "JohnDoe",
+        "image": "base64_image_data"
+    }
+    """
+    try:
+        # Get username and image
+        if request.is_json:
+            data = request.get_json()
+            username = data.get('username')
+            image_data = data.get('image')
+            
+            if not image_data:
+                return jsonify({'error': 'Image is required'}), 400
+            
+            image = decode_base64_image(image_data)
+        else:
+            username = request.form.get('username')
+            file = request.files.get('image')
+            
+            if not file:
+                return jsonify({'error': 'Image file is required'}), 400
+            
+            file_bytes = file.read()
+            nparr = np.frombuffer(file_bytes, np.uint8)
+            image = cv2.imdecode(nparr, cv2.IMREAD_UNCHANGED)
+        
+        if not username:
+            return jsonify({'error': 'Username is required'}), 400
+        
+        # Get recognizer
+        recognizer = get_recognizer(username)
+        if recognizer is None:
+            return jsonify({
+                'error': f'No trained model found for {username}. Please train first.'
+            }), 404
+        
+        # Segment characters
+        characters = segment_characters(image)
+        
+        if not characters:
+            return jsonify({
+                'success': True,
+                'text': '',
+                'characters_found': 0
+            })
+        
+        # Predict each character
+        char_images = [char_img for char_img, _ in characters]
+        predictions = recognizer.predict_batch(char_images)
+        
+        # Build result with positions
+        char_results = []
+        for (char_img, bbox), pred in zip(characters, predictions):
+            x, y, w, h = bbox
+            char_results.append({
+                'character': pred,
+                'x': x,
+                'y': y,
+                'width': w,
+                'height': h
+            })
+        
+        text = ''.join(predictions)
+        
+        return jsonify({
+            'success': True,
+            'text': text,
+            'characters_found': len(predictions),
+            'characters': char_results
+        })
+    
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+# =============================================================================
+# API ENDPOINTS - USERS & MODELS
+# =============================================================================
+
+@app.route('/api/users', methods=['GET'])
+def list_users():
+    """List all user profiles with samples."""
+    try:
+        users = []
+        
+        if RAW_DATA_DIR.exists():
+            for user_dir in RAW_DATA_DIR.iterdir():
+                if user_dir.is_dir():
+                    # Count samples
+                    sample_count = sum(
+                        1 for char_dir in user_dir.iterdir()
+                        if char_dir.is_dir()
+                    )
+                    
+                    # Check if model exists
+                    model_exists = (get_user_model_dir(user_dir.name) / 'best_model.keras').exists()
+                    
+                    users.append({
+                        'username': user_dir.name,
+                        'sample_count': sample_count,
+                        'model_exists': model_exists
+                    })
+        
+        return jsonify({
+            'users': users,
+            'total': len(users)
+        })
+    
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/models', methods=['GET'])
+def list_models():
+    """List all trained models."""
+    try:
+        models = []
+        
+        if MODELS_DIR.exists():
+            for model_dir in MODELS_DIR.iterdir():
+                if model_dir.is_dir():
+                    model_path = model_dir / 'best_model.keras'
+                    if model_path.exists():
+                        # Load config if exists
+                        config_path = model_dir / 'training_config.json'
+                        config = {}
+                        if config_path.exists():
+                            with open(config_path, 'r') as f:
+                                config = json.load(f)
+                        
+                        models.append({
+                            'name': model_dir.name,
+                            'path': str(model_path),
+                            'trained_at': config.get('trained_at'),
+                            'test_accuracy': config.get('test_metrics', {}).get('accuracy')
+                        })
+        
+        return jsonify({
+            'models': models,
+            'total': len(models)
+        })
+    
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# =============================================================================
+# HEALTH CHECK
+# =============================================================================
+
+@app.route('/api/health', methods=['GET'])
+def health_check():
+    """Health check endpoint."""
+    return jsonify({
+        'status': 'healthy',
+        'service': 'Handwriting Recognition API',
+        'version': '1.0.0',
+        'timestamp': datetime.now().isoformat()
+    })
+
+
+# =============================================================================
+# MAIN
+# =============================================================================
+
+def run_server(host: str = '0.0.0.0', port: int = 5000, debug: bool = False):
+    """Run the Flask server."""
+    print("=" * 60)
+    print("HANDWRITING RECOGNITION API SERVER")
+    print("=" * 60)
+    print(f"\nServer starting on http://{host}:{port}")
+    print(f"Data directory: {RAW_DATA_DIR}")
+    print(f"Models directory: {MODELS_DIR}")
+    print("\nEndpoints:")
+    print("  POST /api/samples/upload  - Upload handwriting samples")
+    print("  POST /api/train           - Start training")
+    print("  GET  /api/train/status    - Get training status")
+    print("  POST /api/predict         - Predict single character")
+    print("  POST /api/predict/text    - Predict text from image")
+    print("  GET  /api/users           - List users")
+    print("  GET  /api/models          - List models")
+    print("  GET  /api/health          - Health check")
+    print()
+    
+    app.run(host=host, port=port, debug=debug, threaded=True)
+
+
+if __name__ == '__main__':
+    import argparse
+    
+    parser = argparse.ArgumentParser(description='Run the Handwriting Recognition API server')
+    parser.add_argument('--host', default='0.0.0.0', help='Host to bind to')
+    parser.add_argument('--port', '-p', type=int, default=5000, help='Port to listen on')
+    parser.add_argument('--debug', action='store_true', help='Enable debug mode')
+    
+    args = parser.parse_args()
+    
+    run_server(host=args.host, port=args.port, debug=args.debug)

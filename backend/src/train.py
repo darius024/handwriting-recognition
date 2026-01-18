@@ -1,215 +1,422 @@
 """
 Training Script for Handwriting Recognition Model
 
-This module provides functions for training the CNN model
-on handwriting samples.
+Complete training pipeline with:
+- Dataset loading from generated data
+- Model creation and compilation
+- Training with callbacks (early stopping, LR reduction, checkpoints)
+- Evaluation and metrics
+- Model export
+
+Usage:
+    python train.py --dataset data/processed/my_dataset --epochs 50
+
+Author: Aron Darius-Ioan
 """
 
 import os
+import sys
+import json
 import argparse
 from datetime import datetime
-from typing import Optional, Tuple
+from pathlib import Path
+from typing import Dict, Any, Optional, Tuple
 
 import numpy as np
 import tensorflow as tf
 from tensorflow.keras.callbacks import (
     ModelCheckpoint,
     EarlyStopping,
+    ReduceLROnPlateau,
     TensorBoard,
-    ReduceLROnPlateau
+    CSVLogger
 )
 
-from model import create_model, compile_model
-from data_loader import (
-    load_dataset_from_directory,
-    create_train_val_test_split,
-    create_tf_dataset
-)
+from model import create_model, compile_model, AVAILABLE_MODELS
+from data_loader import HandwritingDataset, verify_dataset
 
 
-def get_callbacks(
-    checkpoint_dir: str,
-    log_dir: Optional[str] = None,
-    patience: int = 10
+# =============================================================================
+# GPU CONFIGURATION
+# =============================================================================
+
+def configure_gpu():
+    """Configure GPU for training (avoid OOM errors)."""
+    gpus = tf.config.experimental.list_physical_devices('GPU')
+    
+    if gpus:
+        try:
+            for gpu in gpus:
+                tf.config.experimental.set_memory_growth(gpu, True)
+            print(f"[INFO] Found {len(gpus)} GPU(s)")
+        except RuntimeError as e:
+            print(f"[WARNING] GPU configuration error: {e}")
+    else:
+        print("[INFO] No GPU found, using CPU")
+
+
+# =============================================================================
+# CALLBACKS
+# =============================================================================
+
+def create_callbacks(
+    output_dir: str,
+    patience_early_stop: int = 15,
+    patience_reduce_lr: int = 5,
+    min_lr: float = 1e-6
 ) -> list:
     """
     Create training callbacks.
     
     Args:
-        checkpoint_dir: Directory to save model checkpoints
-        log_dir: Directory for TensorBoard logs
-        patience: Patience for early stopping
+        output_dir: Directory for saving checkpoints and logs
+        patience_early_stop: Epochs without improvement before stopping
+        patience_reduce_lr: Epochs without improvement before reducing LR
+        min_lr: Minimum learning rate
         
     Returns:
         List of Keras callbacks
     """
-    os.makedirs(checkpoint_dir, exist_ok=True)
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
     
     callbacks = [
-        # Save best model
+        # Save best model based on validation accuracy
         ModelCheckpoint(
-            filepath=os.path.join(checkpoint_dir, 'best_model.keras'),
+            filepath=str(output_path / 'best_model.keras'),
             monitor='val_accuracy',
-            save_best_only=True,
             mode='max',
+            save_best_only=True,
             verbose=1
         ),
         
-        # Save periodic checkpoints
+        # Save checkpoints every 10 epochs
         ModelCheckpoint(
-            filepath=os.path.join(checkpoint_dir, 'checkpoint_epoch_{epoch:02d}.keras'),
+            filepath=str(output_path / 'checkpoint_epoch_{epoch:03d}.keras'),
             save_freq='epoch',
+            period=10,
             verbose=0
         ),
         
         # Early stopping
         EarlyStopping(
             monitor='val_loss',
-            patience=patience,
+            patience=patience_early_stop,
             restore_best_weights=True,
             verbose=1
         ),
         
-        # Learning rate reduction
+        # Reduce learning rate on plateau
         ReduceLROnPlateau(
             monitor='val_loss',
             factor=0.5,
-            patience=5,
-            min_lr=1e-6,
+            patience=patience_reduce_lr,
+            min_lr=min_lr,
             verbose=1
+        ),
+        
+        # TensorBoard logging
+        TensorBoard(
+            log_dir=str(output_path / 'tensorboard'),
+            histogram_freq=1,
+            write_graph=True,
+            update_freq='epoch'
+        ),
+        
+        # CSV logging
+        CSVLogger(
+            str(output_path / 'training_log.csv'),
+            separator=',',
+            append=False
         )
     ]
-    
-    # TensorBoard logging
-    if log_dir:
-        os.makedirs(log_dir, exist_ok=True)
-        callbacks.append(
-            TensorBoard(
-                log_dir=log_dir,
-                histogram_freq=1,
-                write_graph=True
-            )
-        )
     
     return callbacks
 
 
-def train_model(
-    data_path: str,
-    checkpoint_dir: str = 'models/checkpoints',
+# =============================================================================
+# TRAINING
+# =============================================================================
+
+def train(
+    dataset_dir: str,
+    output_dir: str,
+    model_name: str = 'handwriting',
     epochs: int = 50,
     batch_size: int = 32,
-    learning_rate: float = 0.001,
-    validation_split: float = 0.15,
-    test_split: float = 0.15
-) -> Tuple[tf.keras.Model, dict]:
+    learning_rate: float = 1e-3,
+    optimizer: str = 'adam',
+    dropout_rate: float = 0.4,
+    use_class_weights: bool = True,
+    patience_early_stop: int = 15,
+    patience_reduce_lr: int = 5,
+    grayscale: bool = True,
+    seed: int = 42
+) -> Dict[str, Any]:
     """
     Train the handwriting recognition model.
     
     Args:
-        data_path: Path to training data directory
-        checkpoint_dir: Directory for saving checkpoints
-        epochs: Number of training epochs
+        dataset_dir: Path to generated dataset
+        output_dir: Path for saving model and logs
+        model_name: Model architecture ('simple', 'handwriting', 'residual')
+        epochs: Maximum training epochs
         batch_size: Training batch size
         learning_rate: Initial learning rate
-        validation_split: Fraction of data for validation
-        test_split: Fraction of data for testing
+        optimizer: Optimizer ('adam', 'sgd', 'rmsprop')
+        dropout_rate: Dropout rate
+        use_class_weights: Balance classes with weights
+        patience_early_stop: Early stopping patience
+        patience_reduce_lr: LR reduction patience
+        grayscale: Use grayscale images
+        seed: Random seed
         
     Returns:
-        Tuple of (trained model, training history)
+        Training results dictionary
     """
-    print("=" * 60)
-    print("HANDWRITING RECOGNITION MODEL TRAINING")
-    print("=" * 60)
+    # Set seeds for reproducibility
+    np.random.seed(seed)
+    tf.random.set_seed(seed)
+    
+    # Configure GPU
+    configure_gpu()
+    
+    print("=" * 70)
+    print("HANDWRITING RECOGNITION - MODEL TRAINING")
+    print("=" * 70)
+    print()
+    
+    # Create output directory
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+    
+    # ==========================================================================
+    # STEP 1: Load Dataset
+    # ==========================================================================
+    print("[1/5] Loading dataset...")
+    print(f"      Dataset: {dataset_dir}")
+    
+    # Verify dataset
+    verification = verify_dataset(dataset_dir)
+    if not verification['valid']:
+        print("\n[ERROR] Dataset verification failed:")
+        for error in verification['errors']:
+            print(f"  - {error}")
+        sys.exit(1)
     
     # Load dataset
-    print("\n[1/4] Loading dataset...")
-    images, labels, class_names = load_dataset_from_directory(data_path)
-    print(f"  Loaded {len(images)} images across {len(class_names)} classes")
-    
-    # Split dataset
-    print("\n[2/4] Splitting dataset...")
-    x_train, x_val, x_test, y_train, y_val, y_test = create_train_val_test_split(
-        images, labels,
-        val_split=validation_split,
-        test_split=test_split
+    dataset = HandwritingDataset(
+        dataset_dir,
+        grayscale=grayscale,
+        normalize=True
     )
-    print(f"  Training:   {len(x_train)} samples")
-    print(f"  Validation: {len(x_val)} samples")
-    print(f"  Test:       {len(x_test)} samples")
     
-    # Create model
-    print("\n[3/4] Creating model...")
+    sample_counts = dataset.get_sample_counts()
+    print(f"      Classes: {dataset.num_classes}")
+    print(f"      Train samples: {sample_counts['train']:,}")
+    print(f"      Val samples: {sample_counts['val']:,}")
+    print(f"      Test samples: {sample_counts['test']:,}")
+    print(f"      Input shape: {dataset.input_shape}")
+    
+    # Create TF datasets
+    train_ds = dataset.get_train_dataset(batch_size=batch_size)
+    val_ds = dataset.get_val_dataset(batch_size=batch_size)
+    test_ds = dataset.get_test_dataset(batch_size=batch_size)
+    
+    # Calculate class weights if needed
+    class_weights = None
+    if use_class_weights:
+        class_weights = dataset.get_class_weights()
+        print(f"      Using class weights: {len(class_weights)} classes balanced")
+    
+    # ==========================================================================
+    # STEP 2: Create Model
+    # ==========================================================================
+    print()
+    print(f"[2/5] Creating model ({model_name})...")
+    
     model = create_model(
-        input_shape=x_train[0].shape,
-        num_classes=len(class_names)
+        model_name=model_name,
+        input_shape=dataset.input_shape,
+        num_classes=dataset.num_classes,
+        dropout_rate=dropout_rate
     )
-    model = compile_model(model, learning_rate=learning_rate)
-    print(f"  Total parameters: {model.count_params():,}")
     
-    # Setup callbacks
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    log_dir = os.path.join('logs', timestamp)
-    callbacks = get_callbacks(checkpoint_dir, log_dir)
+    model = compile_model(
+        model,
+        learning_rate=learning_rate,
+        optimizer=optimizer
+    )
     
-    # Train model
-    print("\n[4/4] Training model...")
-    print("-" * 60)
+    total_params = model.count_params()
+    print(f"      Architecture: {model.name}")
+    print(f"      Parameters: {total_params:,}")
+    
+    # ==========================================================================
+    # STEP 3: Setup Training
+    # ==========================================================================
+    print()
+    print("[3/5] Setting up training...")
+    
+    callbacks = create_callbacks(
+        output_dir=output_dir,
+        patience_early_stop=patience_early_stop,
+        patience_reduce_lr=patience_reduce_lr
+    )
+    
+    print(f"      Optimizer: {optimizer}")
+    print(f"      Learning rate: {learning_rate}")
+    print(f"      Batch size: {batch_size}")
+    print(f"      Max epochs: {epochs}")
+    print(f"      Early stopping patience: {patience_early_stop}")
+    print(f"      Output: {output_dir}")
+    
+    # ==========================================================================
+    # STEP 4: Train
+    # ==========================================================================
+    print()
+    print("[4/5] Training model...")
+    print("-" * 70)
+    
+    start_time = datetime.now()
     
     history = model.fit(
-        x_train, y_train,
-        validation_data=(x_val, y_val),
+        train_ds,
+        validation_data=val_ds,
         epochs=epochs,
-        batch_size=batch_size,
         callbacks=callbacks,
+        class_weight=class_weights,
         verbose=1
     )
     
-    # Evaluate on test set
-    print("\n" + "=" * 60)
-    print("EVALUATION ON TEST SET")
-    print("=" * 60)
+    training_time = datetime.now() - start_time
     
-    test_loss, test_accuracy = model.evaluate(x_test, y_test, verbose=0)
-    print(f"  Test Loss:     {test_loss:.4f}")
-    print(f"  Test Accuracy: {test_accuracy:.4f} ({test_accuracy * 100:.2f}%)")
+    print("-" * 70)
+    print(f"      Training completed in {training_time}")
+    print(f"      Best val_accuracy: {max(history.history['val_accuracy']):.4f}")
+    
+    # ==========================================================================
+    # STEP 5: Evaluate
+    # ==========================================================================
+    print()
+    print("[5/5] Evaluating on test set...")
+    
+    test_results = model.evaluate(test_ds, verbose=0)
+    test_metrics = dict(zip(model.metrics_names, test_results))
+    
+    print(f"      Test Loss: {test_metrics['loss']:.4f}")
+    print(f"      Test Accuracy: {test_metrics['accuracy']:.4f}")
+    print(f"      Test Top-3 Accuracy: {test_metrics['top3_accuracy']:.4f}")
+    print(f"      Test Top-5 Accuracy: {test_metrics['top5_accuracy']:.4f}")
     
     # Save final model
-    final_model_path = os.path.join(checkpoint_dir, 'final_model.keras')
+    final_model_path = output_path / 'final_model.keras'
     model.save(final_model_path)
-    print(f"\n  Final model saved to: {final_model_path}")
+    print(f"\n      Final model saved to: {final_model_path}")
     
-    # Save class names mapping
-    class_map_path = os.path.join(checkpoint_dir, 'class_names.txt')
-    with open(class_map_path, 'w') as f:
-        for idx, name in enumerate(class_names):
-            f.write(f"{idx}\t{name}\n")
-    print(f"  Class mapping saved to: {class_map_path}")
+    # Save label mapping
+    labels_path = output_path / 'labels.json'
+    with open(labels_path, 'w') as f:
+        json.dump({
+            'label_to_idx': dataset.label_to_idx,
+            'idx_to_label': dataset.idx_to_label
+        }, f, indent=2)
     
-    return model, history.history
+    # Save training config
+    config = {
+        'dataset_dir': dataset_dir,
+        'model_name': model_name,
+        'epochs_trained': len(history.history['loss']),
+        'epochs_max': epochs,
+        'batch_size': batch_size,
+        'learning_rate': learning_rate,
+        'optimizer': optimizer,
+        'dropout_rate': dropout_rate,
+        'use_class_weights': use_class_weights,
+        'num_classes': dataset.num_classes,
+        'input_shape': dataset.input_shape,
+        'total_params': total_params,
+        'training_time_seconds': training_time.total_seconds(),
+        'test_metrics': test_metrics,
+        'best_val_accuracy': float(max(history.history['val_accuracy'])),
+        'final_val_accuracy': float(history.history['val_accuracy'][-1]),
+        'trained_at': datetime.now().isoformat(),
+    }
+    
+    config_path = output_path / 'training_config.json'
+    with open(config_path, 'w') as f:
+        json.dump(config, f, indent=2)
+    
+    # ==========================================================================
+    # Summary
+    # ==========================================================================
+    print()
+    print("=" * 70)
+    print("TRAINING COMPLETE")
+    print("=" * 70)
+    print(f"\nResults:")
+    print(f"  Test Accuracy:     {test_metrics['accuracy']*100:.2f}%")
+    print(f"  Top-3 Accuracy:    {test_metrics['top3_accuracy']*100:.2f}%")
+    print(f"  Top-5 Accuracy:    {test_metrics['top5_accuracy']*100:.2f}%")
+    print(f"\nOutput files:")
+    print(f"  Model:             {final_model_path}")
+    print(f"  Best checkpoint:   {output_path / 'best_model.keras'}")
+    print(f"  Labels:            {labels_path}")
+    print(f"  Config:            {config_path}")
+    print(f"  Training log:      {output_path / 'training_log.csv'}")
+    print(f"  TensorBoard:       {output_path / 'tensorboard'}")
+    print()
+    
+    return {
+        'history': history.history,
+        'test_metrics': test_metrics,
+        'config': config,
+        'model_path': str(final_model_path)
+    }
 
+
+# =============================================================================
+# MAIN
+# =============================================================================
 
 def main():
-    """Main entry point for training script."""
-    parser = argparse.ArgumentParser(description='Train Handwriting Recognition Model')
+    """Main entry point."""
+    parser = argparse.ArgumentParser(
+        description='Train handwriting recognition model',
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter
+    )
     
+    # Required arguments
     parser.add_argument(
-        '--data-path', '-d',
+        '--dataset', '-d',
         type=str,
         required=True,
-        help='Path to training data directory'
+        help='Path to generated dataset directory'
     )
+    
+    # Output
     parser.add_argument(
-        '--checkpoint-dir', '-c',
+        '--output', '-o',
         type=str,
-        default='models/checkpoints',
-        help='Directory for model checkpoints'
+        default='models/training_output',
+        help='Output directory for model and logs'
     )
+    
+    # Model
+    parser.add_argument(
+        '--model', '-m',
+        type=str,
+        default='handwriting',
+        choices=list(AVAILABLE_MODELS.keys()),
+        help='Model architecture'
+    )
+    
+    # Training parameters
     parser.add_argument(
         '--epochs', '-e',
         type=int,
         default=50,
-        help='Number of training epochs'
+        help='Maximum training epochs'
     )
     parser.add_argument(
         '--batch-size', '-b',
@@ -220,18 +427,65 @@ def main():
     parser.add_argument(
         '--learning-rate', '-lr',
         type=float,
-        default=0.001,
+        default=1e-3,
         help='Initial learning rate'
+    )
+    parser.add_argument(
+        '--optimizer',
+        type=str,
+        default='adam',
+        choices=['adam', 'sgd', 'rmsprop'],
+        help='Optimizer'
+    )
+    parser.add_argument(
+        '--dropout',
+        type=float,
+        default=0.4,
+        help='Dropout rate'
+    )
+    
+    # Early stopping
+    parser.add_argument(
+        '--patience',
+        type=int,
+        default=15,
+        help='Early stopping patience'
+    )
+    
+    # Other
+    parser.add_argument(
+        '--no-class-weights',
+        action='store_true',
+        help='Disable class weights'
+    )
+    parser.add_argument(
+        '--rgb',
+        action='store_true',
+        help='Use RGB images instead of grayscale'
+    )
+    parser.add_argument(
+        '--seed',
+        type=int,
+        default=42,
+        help='Random seed'
     )
     
     args = parser.parse_args()
     
-    train_model(
-        data_path=args.data_path,
-        checkpoint_dir=args.checkpoint_dir,
+    # Run training
+    train(
+        dataset_dir=args.dataset,
+        output_dir=args.output,
+        model_name=args.model,
         epochs=args.epochs,
         batch_size=args.batch_size,
-        learning_rate=args.learning_rate
+        learning_rate=args.learning_rate,
+        optimizer=args.optimizer,
+        dropout_rate=args.dropout,
+        use_class_weights=not args.no_class_weights,
+        patience_early_stop=args.patience,
+        grayscale=not args.rgb,
+        seed=args.seed
     )
 
 

@@ -1,72 +1,289 @@
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Diagnostics;
 using System.Drawing;
 using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
-using static System.Windows.Forms.VisualStyles.VisualStyleElement;
+using Handwriting.Config;
+using Handwriting.Models;
+using Handwriting.Services;
 
 namespace Handwriting
 {
+    /// <summary>
+    /// Form for recognizing text from uploaded handwriting images.
+    /// Users select a trained profile and upload an image for recognition.
+    /// </summary>
     public partial class TextRecognition : Form
     {
-        string samplesDirectory = Application.StartupPath + "\\Samples";
-        
+        #region Private Fields
+
+        private readonly string _samplesDirectory;
+        private Bitmap _uploadedImage;
+
+        #endregion
+
+        #region Constructor
+
         public TextRecognition()
         {
             InitializeComponent();
-            this.FormBorderStyle = FormBorderStyle.Fixed3D;
-            this.Width = Screen.PrimaryScreen.Bounds.Width;
-            this.Height = Screen.PrimaryScreen.Bounds.Height;
+            FormBorderStyle = FormBorderStyle.Fixed3D;
+            Width = Screen.PrimaryScreen.Bounds.Width;
+            Height = Screen.PrimaryScreen.Bounds.Height;
 
-            // Load available handwriting profiles
-            string[] profileDirectories = Directory.GetDirectories(samplesDirectory, "*", SearchOption.TopDirectoryOnly);
-            foreach (string dir in profileDirectories)
+            _samplesDirectory = Path.Combine(Application.StartupPath, "Samples");
+        }
+
+        #endregion
+
+        #region Form Events
+
+        private void TextRecognition_Load(object sender, EventArgs e)
+        {
+            LoadProfiles();
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            _uploadedImage?.Dispose();
+            base.OnFormClosing(e);
+        }
+
+        #endregion
+
+        #region Profile Loading
+
+        private async void LoadProfiles()
+        {
+            comboBoxProfile.Items.Clear();
+
+            // Try to load from backend API first
+            try
             {
-                string[] pathParts = dir.Split('\\');
-                comboBoxProfile.Items.Add(pathParts.Last());
+                var users = await ApiService.Instance.GetUsersAsync();
+
+                foreach (var user in users)
+                {
+                    // Add username (not the display name) for API calls
+                    if (!comboBoxProfile.Items.Contains(user.Username))
+                    {
+                        comboBoxProfile.Items.Add(user.Username);
+                    }
+                }
+
+                if (users.Count > 0)
+                {
+                    UpdateStatus("Connected to ML Backend", Color.Green);
+                }
+            }
+            catch
+            {
+                UpdateStatus("ML Backend offline - using local profiles", Color.Orange);
+            }
+
+            // Also load local profiles
+            if (Directory.Exists(_samplesDirectory))
+            {
+                var profileDirectories = Directory.GetDirectories(
+                    _samplesDirectory, 
+                    "*", 
+                    SearchOption.TopDirectoryOnly);
+
+                foreach (string dir in profileDirectories)
+                {
+                    string profileName = Path.GetFileName(dir);
+                    if (!comboBoxProfile.Items.Contains(profileName))
+                    {
+                        comboBoxProfile.Items.Add(profileName);
+                    }
+                }
+            }
+
+            // Select first item if available
+            if (comboBoxProfile.Items.Count > 0)
+            {
+                comboBoxProfile.SelectedIndex = 0;
             }
         }
 
+        #endregion
+
+        #region Button Handlers
+
         private void buttonUpload_Click(object sender, EventArgs e)
         {
-            OpenFileDialog openFileDialog = new OpenFileDialog();
-            openFileDialog.CheckFileExists = true;
-            openFileDialog.AddExtension = true;
-            openFileDialog.Multiselect = false;
-            openFileDialog.Filter = "Image files (*.png;*.jpeg;*.jpg)|*.png;*.jpeg;*.jpg|All files (*.*)|*.*";
-
-            if (openFileDialog.ShowDialog() == DialogResult.OK)
+            using (var openFileDialog = new OpenFileDialog())
             {
-                foreach (string fileName in openFileDialog.FileNames)
+                openFileDialog.CheckFileExists = true;
+                openFileDialog.AddExtension = true;
+                openFileDialog.Multiselect = false;
+                openFileDialog.Filter = 
+                    "Image files (*.png;*.jpeg;*.jpg;*.bmp)|*.png;*.jpeg;*.jpg;*.bmp|" +
+                    "All files (*.*)|*.*";
+
+                if (openFileDialog.ShowDialog() == DialogResult.OK)
                 {
-                    textBoxFilePath.Text = fileName;
-                    pictureBoxInput.Image = new Bitmap(openFileDialog.FileName);
+                    textBoxFilePath.Text = openFileDialog.FileName;
+                    
+                    // Dispose previous image
+                    _uploadedImage?.Dispose();
+                    
+                    _uploadedImage = new Bitmap(openFileDialog.FileName);
+                    pictureBoxInput.Image = _uploadedImage;
+
+                    UpdateStatus("Image loaded. Select profile and click Convert.", Color.Blue);
                 }
             }
         }
 
-        private void comboBoxProfile_SelectedIndexChanged(object sender, EventArgs e)
+        private async void buttonConvert_Click(object sender, EventArgs e)
         {
+            // Validate inputs
+            if (_uploadedImage == null)
+            {
+                MessageBox.Show(
+                    "Please upload an image first.",
+                    "No Image",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (comboBoxProfile.SelectedItem == null)
+            {
+                MessageBox.Show(
+                    "Please select a profile.",
+                    "No Profile",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
+            string username = comboBoxProfile.SelectedItem.ToString();
+
+            // Disable button during processing
+            buttonConvert.Enabled = false;
+            UpdateStatus("Recognizing text...", Color.Blue);
+            textBoxOutput.Text = "Processing...";
+
+            try
+            {
+                // Try text recognition (multiple characters)
+                var result = await ApiService.Instance.PredictTextAsync(username, _uploadedImage);
+
+                if (result.Success)
+                {
+                    if (string.IsNullOrEmpty(result.Text))
+                    {
+                        textBoxOutput.Text = "(No characters detected in image)";
+                        UpdateStatus("No characters found", Color.Orange);
+                    }
+                    else
+                    {
+                        textBoxOutput.Text = result.Text;
+                        UpdateStatus($"Recognized {result.CharactersFound} characters", Color.Green);
+                    }
+                }
+                else
+                {
+                    // Try single character prediction as fallback
+                    var singleResult = await ApiService.Instance.PredictCharacterAsync(
+                        username, 
+                        _uploadedImage);
+
+                    if (singleResult.Success)
+                    {
+                        textBoxOutput.Text = singleResult.Prediction;
+                        UpdateStatus(
+                            $"Single character: {singleResult.Prediction} ({singleResult.Confidence:P0})", 
+                            Color.Green);
+                    }
+                    else
+                    {
+                        textBoxOutput.Text = $"Error: {result.Error}";
+                        UpdateStatus("Recognition failed", Color.Red);
+
+                        MessageBox.Show(
+                            $"Text recognition failed:\n\n{result.Error}\n\n" +
+                            "Make sure:\n" +
+                            "1. The Python backend server is running\n" +
+                            "2. You have trained a model for this profile",
+                            "Recognition Error",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Error);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                textBoxOutput.Text = $"Error: {ex.Message}";
+                UpdateStatus("Connection error", Color.Red);
+
+                MessageBox.Show(
+                    $"Connection error:\n\n{ex.Message}\n\n" +
+                    "Make sure the Python backend server is running:\n" +
+                    "  cd backend && python run_server.py",
+                    "Connection Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                buttonConvert.Enabled = true;
+            }
+        }
+
+        private async void comboBoxProfile_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (comboBoxProfile.SelectedItem == null) return;
+
             string selectedProfile = comboBoxProfile.SelectedItem.ToString();
+
+            // Check if model exists for this profile
+            var status = await ApiService.Instance.GetTrainingStatusAsync(selectedProfile);
+
+            if (status.ModelExists || status.IsCompleted)
+            {
+                UpdateStatus($"Model ready for '{selectedProfile}'", Color.Green);
+                buttonConvert.Enabled = true;
+            }
+            else if (status.IsTraining)
+            {
+                UpdateStatus($"Model is currently training for '{selectedProfile}'", Color.Blue);
+                buttonConvert.Enabled = false;
+            }
+            else
+            {
+                UpdateStatus(
+                    $"No trained model for '{selectedProfile}'. Train first in Character Input.", 
+                    Color.Orange);
+                buttonConvert.Enabled = true; // Still allow trying
+            }
+        }
+
+        private void buttonRefreshProfiles_Click(object sender, EventArgs e)
+        {
+            LoadProfiles();
         }
 
         private void buttonGoBack_Click(object sender, EventArgs e)
         {
-            this.Hide();
-            MainMenu form = new MainMenu();
-            form.Show();
+            Close();
+            new MainMenu().Show();
         }
 
-        private void buttonConvert_Click(object sender, EventArgs e)
+        #endregion
+
+        #region Helper Methods
+
+        private void UpdateStatus(string message, Color color)
         {
-            // TODO: Implement actual ML-based text recognition
-            textBoxOutput.Text = "This is an example. (Recognition not yet implemented)";
+            if (labelStatus != null)
+            {
+                labelStatus.Text = message;
+                labelStatus.ForeColor = color;
+            }
         }
+
+        #endregion
     }
 }

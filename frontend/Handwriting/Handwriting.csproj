@@ -34,6 +34,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System" />
+    <Reference Include="System.Configuration" />
     <Reference Include="System.Core" />
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Data.DataSetExtensions" />
@@ -42,12 +43,23 @@
     <Reference Include="System.Deployment" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Net.Http" />
+    <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
     <!-- Entry Point -->
     <Compile Include="Program.cs" />
+    
+    <!-- Configuration -->
+    <Compile Include="Config\AppSettings.cs" />
+    
+    <!-- Models -->
+    <Compile Include="Models\ApiModels.cs" />
+    
+    <!-- Services -->
+    <Compile Include="Services\ApiService.cs" />
     
     <!-- Forms -->
     <Compile Include="Forms\WelcomeScreen.cs">

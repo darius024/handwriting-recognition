@@ -1,187 +1,147 @@
-# 🖥️ Handwriting Recognition Frontend
+# Handwriting Recognition Frontend
 
-Windows Forms desktop application for capturing handwriting samples and recognizing handwritten text.
+A Windows Forms application for capturing handwriting samples and recognizing handwritten text using a trained ML model.
 
-## 📁 Directory Structure
+## Architecture
 
 ```
-frontend/
-├── README.md               # This file
-├── Handwriting.sln         # Visual Studio Solution
-│
-└── Handwriting/
-    ├── Handwriting.csproj  # Project file
-    ├── App.config          # Application configuration
-    ├── Program.cs          # Entry point
-    │
-    ├── Forms/              # Windows Forms
-    │   ├── WelcomeScreen.cs        # Welcome/splash screen
-    │   ├── WelcomeScreen.Designer.cs
-    │   ├── WelcomeScreen.resx
-    │   │
-    │   ├── MainMenu.cs             # Main navigation
-    │   ├── MainMenu.Designer.cs
-    │   ├── MainMenu.resx
-    │   │
-    │   ├── CharacterInput.cs       # Character drawing canvas
-    │   ├── CharacterInput.Designer.cs
-    │   ├── CharacterInput.resx
-    │   │
-    │   ├── TextRecognition.cs      # Image-to-text interface
-    │   ├── TextRecognition.Designer.cs
-    │   └── TextRecognition.resx
-    │
-    ├── Services/           # Business logic (planned)
-    │   └── (future: MLBridgeService.cs, ProfileService.cs)
-    │
-    ├── Models/             # Data models (planned)
-    │   └── (future: CharacterSample.cs, UserProfile.cs)
-    │
-    ├── Resources/          # Images, icons, assets
-    │
-    ├── Properties/         # Assembly info & settings
-    │   ├── AssemblyInfo.cs
-    │   ├── Resources.resx
-    │   ├── Resources.Designer.cs
-    │   ├── Settings.settings
-    │   └── Settings.Designer.cs
-    │
-    ├── bin/                # Build output
-    │   └── Debug/
-    │       └── Handwriting.exe
-    │
-    └── obj/                # Build intermediates
+Handwriting/
+├── Config/
+│   └── AppSettings.cs         # Centralized configuration management
+├── Models/
+│   └── ApiModels.cs           # DTOs for API requests/responses
+├── Services/
+│   └── ApiService.cs          # Singleton HTTP client for backend API
+├── Forms/
+│   ├── WelcomeScreen.cs       # Welcome/splash screen
+│   ├── MainMenu.cs            # Main navigation menu
+│   ├── CharacterInput.cs      # Handwriting sample capture form
+│   └── TextRecognition.cs     # Text recognition form
+├── Properties/
+│   ├── AssemblyInfo.cs
+│   ├── Resources.resx
+│   └── Settings.settings
+├── Program.cs                  # Application entry point
+├── App.config                  # Application configuration
+└── Handwriting.csproj         # Project file
 ```
 
-## 🚀 Quick Start
+## Features
+
+### Character Input Form
+- Draw handwriting samples for all characters (a-z, A-Z, 0-9, special characters)
+- Toggle eraser mode for corrections
+- Clear all drawings at once
+- Save samples locally and upload to backend
+- Train model directly from the UI with progress tracking
+
+### Text Recognition Form
+- Upload handwritten images (PNG, JPEG, BMP)
+- Select from available trained profiles
+- Convert handwriting to text using trained models
+- Fallback to single character prediction
+
+## Configuration
+
+Application settings are stored in `App.config` and accessed via `AppSettings.cs`:
+
+```xml
+<appSettings>
+    <!-- API Configuration -->
+    <add key="ApiBaseUrl" value="http://localhost:5000"/>
+    <add key="ApiTimeoutMinutes" value="30"/>
+    
+    <!-- Training Settings -->
+    <add key="DefaultSamplesPerChar" value="200"/>
+    <add key="DefaultEpochs" value="50"/>
+    <add key="TrainingPollInterval" value="2000"/>
+    
+    <!-- UI Settings -->
+    <add key="PenWidth" value="3"/>
+</appSettings>
+```
+
+## API Service
+
+The `ApiService` class is a thread-safe singleton that handles all communication with the Python backend:
+
+```csharp
+// Singleton access
+var api = ApiService.Instance;
+
+// Upload handwriting samples
+var result = await api.UploadSamplesAsync("username", samplesDictionary);
+
+// Start training
+var trainResult = await api.StartTrainingAsync("username");
+
+// Poll training status
+var status = await api.GetTrainingStatusAsync("username");
+
+// Predict text from image
+var prediction = await api.PredictTextAsync("username", bitmap);
+```
+
+### API Endpoints Used
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/health` | Health check |
+| GET | `/api/users` | List user profiles |
+| GET | `/api/train/status/{username}` | Get training status |
+| POST | `/api/samples/upload` | Upload handwriting samples |
+| POST | `/api/train` | Start model training |
+| POST | `/api/predict` | Predict single character |
+| POST | `/api/predict/text` | Predict text from image |
+
+## Building
+
+### Requirements
+- Visual Studio 2019+ or MSBuild
+- .NET Framework 4.7.2
+
+### Build from Command Line
+```bash
+cd frontend/Handwriting
+msbuild Handwriting.csproj /p:Configuration=Release
+```
+
+### Build from Visual Studio
+1. Open `Handwriting.sln` in Visual Studio
+2. Build → Build Solution (Ctrl+Shift+B)
+
+## Running
 
 ### Prerequisites
+1. Start the Python backend server:
+   ```bash
+   cd backend
+   python run_server.py
+   ```
 
-- Windows 10/11
-- .NET Framework 4.7.2 or higher
-- Visual Studio 2017+ (for development)
+2. Run the frontend:
+   - From Visual Studio: Press F5
+   - From command line: `bin\Debug\Handwriting.exe`
 
-### Running the Application
+### Workflow
 
-**Option 1: Pre-built executable**
+1. **Capture Samples**: Draw your handwriting for each character
+2. **Save & Upload**: Enter profile name and click Save
+3. **Train Model**: Click "Train Model" and wait for completion
+4. **Recognize Text**: Go to Text Recognition, upload an image, and convert
 
-```
-frontend\Handwriting\bin\Debug\Handwriting.exe
-```
+## Code Style
 
-**Option 2: Build from source**
+- **Naming**: PascalCase for public members, _camelCase for private fields
+- **Regions**: Group related code into logical regions
+- **Documentation**: XML comments for public APIs
+- **Async**: Use async/await for all I/O operations
+- **Disposal**: Implement IDisposable where needed, use `using` statements
 
-1. Open `Handwriting.sln` in Visual Studio
-2. Press `F5` to build and run (Debug mode)
-3. Or press `Ctrl+F5` to run without debugging
+## Dependencies
 
-### Using MSBuild (Command Line)
-
-```bash
-# Navigate to frontend directory
-cd frontend
-
-# Build the solution
-msbuild Handwriting.sln /p:Configuration=Debug
-
-# Run the executable
-.\Handwriting\bin\Debug\Handwriting.exe
-```
-
-## 📋 Forms Overview
-
-### 1. WelcomeScreen
-
-The entry point of the application. Displays:
-- Project title
-- School and author information
-- "Start" button to proceed
-
-### 2. MainMenu
-
-Central navigation hub with two options:
-- **Capture Samples** → Opens CharacterInput form
-- **Recognize Text** → Opens TextRecognition form
-
-### 3. CharacterInput
-
-Interactive canvas for capturing handwriting samples:
-- 76 individual drawing boxes for each character class
-- Drawing tools with adjustable pen
-- Erase mode for corrections
-- Profile name input
-- Save functionality (exports to `Samples/{ProfileName}/`)
-
-**Supported Characters:**
-| Category | Count | Characters |
-|----------|-------|------------|
-| Lowercase | 26 | a-z |
-| Uppercase | 26 | A-Z |
-| Digits | 10 | 0-9 |
-| Special | 14 | `! " # $ @ % * / + - . : ; ? < > = ^ ( ) [ ] { }` |
-
-### 4. TextRecognition
-
-Interface for handwriting-to-text conversion:
-- Image upload (PNG, JPEG)
-- Profile selection dropdown
-- Convert button (triggers ML inference)
-- Output text display
-
-## 🔧 Configuration
-
-### App.config
-
-Application settings are stored in `App.config`. Modify as needed for:
-- Connection strings
-- App settings
-- Runtime configuration
-
-### Output Directories
-
-Handwriting samples are saved to:
-```
-{ExecutablePath}\Samples\{ProfileName}\
-```
-
-Each character is saved as:
-- Lowercase: `a.png`, `b.png`, ...
-- Uppercase: `A_upper.png`, `B_upper.png`, ...
-- Digits: `0.png`, `1.png`, ...
-- Special: `exclamation.png`, `period.png`, ...
-
-## 🔮 Planned Features
-
-- [ ] **MLBridgeService** - REST client to communicate with Python backend
-- [ ] **Real-time Recognition** - Live character prediction while drawing
-- [ ] **Profile Management** - Load/edit existing profiles
-- [ ] **Batch Processing** - Process multiple images at once
-- [ ] **Export Options** - Various output formats (TXT, DOCX, PDF)
-
-## 🛠️ Development
-
-### Adding New Forms
-
-1. Right-click `Forms/` folder in Solution Explorer
-2. Add → New Item → Windows Form
-3. The form will be added to the `Handwriting` namespace
-
-### Adding Services
-
-1. Create new class in `Services/` folder
-2. Follow the naming convention: `{Name}Service.cs`
-3. Example: `MLBridgeService.cs` for ML backend communication
-
-### Building for Release
-
-```bash
-msbuild Handwriting.sln /p:Configuration=Release
-```
-
-Output: `frontend\Handwriting\bin\Release\Handwriting.exe`
-
-## 📝 Code Style
-
-- **Naming:** PascalCase for public members, camelCase for private
-- **Forms:** One form per file, Designer code auto-generated
-- **Namespaces:** All forms use `namespace Handwriting`
+- `System.Net.Http` - HTTP client
+- `System.Web.Extensions` - JSON serialization (JavaScriptSerializer)
+- `System.Drawing` - Image handling
+- `System.Configuration` - App.config access
+- `System.Windows.Forms` - UI framework
