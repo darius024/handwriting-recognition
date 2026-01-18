@@ -1,4 +1,6 @@
+# =============================================================================
 # Python
+# =============================================================================
 __pycache__/
 *.py[cod]
 *$py.class
@@ -20,24 +22,28 @@ wheels/
 .installed.cfg
 *.egg
 MANIFEST
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Virtual environments
 venv/
 env/
 ENV/
-.venv
+.venv/
+.env
 
 # Jupyter Notebook
-.ipynb_checkpoints
+.ipynb_checkpoints/
 *.ipynb_checkpoints
 
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-.DS_Store
+# pytest
+.pytest_cache/
+.coverage
+htmlcov/
 
-# C# / Visual Studio
+# =============================================================================
+# C# / .NET / Visual Studio
+# =============================================================================
 bin/
 obj/
 *.user
@@ -47,25 +53,74 @@ obj/
 *.exe
 *.pdb
 *.log
+*.vspscc
+*.vssscc
 .vs/
+*.userprefs
 
-# Model files (large)
+# NuGet
+packages/
+*.nupkg
+
+# Resharper
+_ReSharper*/
+*.[Rr]e[Ss]harper
+
+# =============================================================================
+# IDE & Editors
+# =============================================================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.sublime-project
+*.sublime-workspace
+
+# =============================================================================
+# OS Generated
+# =============================================================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# =============================================================================
+# ML Model Files (Large files - keep out of repo)
+# =============================================================================
 *.h5
 *.keras
 *.pb
 *.tflite
+*.onnx
+*.pt
+*.pth
 models/checkpoints/*.keras
 models/checkpoints/*.h5
+backend/models/*_model/
 
-# Data (optional - uncomment if you don't want to track data)
-# data/raw/*
-# data/processed/*
-# data/splits/*
+# =============================================================================
+# Generated Data (Optional - uncomment to ignore)
+# =============================================================================
+# Processed datasets can be large
+backend/data/processed/
 
 # Logs
 logs/
 *.log
 
-# OS
-.DS_Store
-Thumbs.db
+# TensorBoard
+tensorboard_logs/
+
+# =============================================================================
+# Samples Data
+# =============================================================================
+# Keep raw samples in version control for demo purposes
+# Uncomment to ignore:
+# backend/data/raw/*
+# frontend/Handwriting/bin/Debug/Samples/
+# frontend/Handwriting/bin/Debug/Handwrittings/

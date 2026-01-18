@@ -616,6 +616,93 @@ def list_models():
 
 
 # =============================================================================
+# API ENDPOINTS - TEXT TO HANDWRITING
+# =============================================================================
+
+@app.route('/api/generate', methods=['POST'])
+def generate_handwriting():
+    """
+    Generate handwritten image from text.
+    
+    Request JSON:
+    {
+        "username": "JohnDoe",
+        "text": "Hello World",
+        "char_height": 64,      // optional
+        "line_spacing": 1.5,    // optional
+        "variation": 0.1        // optional
+    }
+    """
+    try:
+        from .text_to_handwriting import HandwritingGenerator
+        
+        data = request.get_json()
+        username = data.get('username')
+        text = data.get('text', '')
+        
+        if not username:
+            return jsonify({'error': 'Username is required'}), 400
+        
+        if not text:
+            return jsonify({'error': 'Text is required'}), 400
+        
+        # Optional parameters
+        char_height = data.get('char_height', 64)
+        line_spacing = data.get('line_spacing', 1.5)
+        variation = data.get('variation', 0.1)
+        
+        # Generate handwriting
+        try:
+            generator = HandwritingGenerator(
+                username=username,
+                char_height=char_height,
+                line_spacing=line_spacing,
+                variation=variation
+            )
+            image = generator.generate(text)
+        except FileNotFoundError:
+            return jsonify({
+                'error': f'No samples found for user {username}'
+            }), 404
+        
+        # Convert to base64
+        _, buffer = cv2.imencode('.png', image)
+        image_base64 = base64.b64encode(buffer).decode('utf-8')
+        
+        return jsonify({
+            'success': True,
+            'image': image_base64,
+            'width': image.shape[1],
+            'height': image.shape[0],
+            'available_chars': generator.available_characters
+        })
+    
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/generate/available/<username>', methods=['GET'])
+def get_available_characters(username: str):
+    """Get available characters for a user's handwriting."""
+    try:
+        from .text_to_handwriting import HandwritingGenerator
+        
+        generator = HandwritingGenerator(username=username)
+        
+        return jsonify({
+            'username': username,
+            'available_characters': generator.available_characters,
+            'count': len(generator.available_characters)
+        })
+    
+    except FileNotFoundError:
+        return jsonify({'error': f'No samples found for user {username}'}), 404
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# =============================================================================
 # HEALTH CHECK
 # =============================================================================
 
@@ -625,7 +712,7 @@ def health_check():
     return jsonify({
         'status': 'healthy',
         'service': 'Handwriting Recognition API',
-        'version': '1.0.0',
+        'version': '2.0.0',
         'timestamp': datetime.now().isoformat()
     })
 
@@ -637,7 +724,7 @@ def health_check():
 def run_server(host: str = '0.0.0.0', port: int = 5000, debug: bool = False):
     """Run the Flask server."""
     print("=" * 60)
-    print("HANDWRITING RECOGNITION API SERVER")
+    print("HANDWRITING RECOGNITION API SERVER v2.0")
     print("=" * 60)
     print(f"\nServer starting on http://{host}:{port}")
     print(f"Data directory: {RAW_DATA_DIR}")
@@ -648,6 +735,7 @@ def run_server(host: str = '0.0.0.0', port: int = 5000, debug: bool = False):
     print("  GET  /api/train/status    - Get training status")
     print("  POST /api/predict         - Predict single character")
     print("  POST /api/predict/text    - Predict text from image")
+    print("  POST /api/generate        - Generate handwriting from text")
     print("  GET  /api/users           - List users")
     print("  GET  /api/models          - List models")
     print("  GET  /api/health          - Health check")

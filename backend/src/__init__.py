@@ -1,7 +1,8 @@
 """
 Handwriting Recognition ML Backend
 
-A complete machine learning pipeline for handwriting character recognition.
+A complete machine learning pipeline for handwriting character recognition
+and handwriting generation from text.
 
 Modules:
     - augmentation: Handwriting-specific data augmentation
@@ -10,7 +11,10 @@ Modules:
     - model: CNN architectures (SimpleNet, HandwritingNet, ResidualNet)
     - train: Complete training pipeline
     - inference: Make predictions with trained models
+    - text_to_handwriting: Generate handwriting from text
     - config: Centralized configuration management
+    - utils: Utility functions
+    - api: REST API server
 
 Quick Start:
     1. Generate dataset:
@@ -22,53 +26,17 @@ Quick Start:
     3. Run inference:
         python -m src.inference -m models/my_model/best_model.keras -i image.png
 
+    4. Generate handwriting:
+        python -m src.text_to_handwriting "Hello World" -u UserName -o output.png
+
+    5. Start API server:
+        python run_server.py
+
 Author: Aron Darius-Ioan
 """
 
 __version__ = "2.0.0"
 __author__ = "Aron Darius-Ioan"
 
-# Core exports
-from .augmentation import (
-    HandwritingAugmenter,
-    augment_image,
-    generate_augmented_samples,
-    elastic_transform,
-    random_rotation,
-    random_shear,
-)
-
-from .dataset_generator import (
-    DatasetGenerator,
-    generate_dataset,
-    list_available_profiles,
-)
-
-from .data_loader import (
-    HandwritingDataset,
-    load_dataset_as_arrays,
-    verify_dataset,
-)
-
-from .model import (
-    create_model,
-    compile_model,
-    create_simple_net,
-    create_handwriting_net,
-    create_residual_net,
-    AVAILABLE_MODELS,
-)
-
-from .inference import (
-    HandwritingRecognizer,
-    load_recognizer,
-    predict_single,
-    recognize_text_line,
-)
-
-from .config import (
-    Config,
-    get_default_config,
-    load_config,
-    save_config,
-)
+# Note: Lazy imports to avoid loading TensorFlow when not needed
+# Direct imports available in individual modules

@@ -262,6 +262,69 @@ namespace Handwriting.Services
 
         #endregion
 
+        #region Text to Handwriting
+
+        /// <summary>
+        /// Generate handwritten image from text.
+        /// </summary>
+        /// <param name="username">User profile name</param>
+        /// <param name="text">Text to convert to handwriting</param>
+        /// <param name="charHeight">Character height in pixels</param>
+        /// <param name="lineSpacing">Line spacing multiplier</param>
+        /// <param name="variation">Natural variation amount (0-1)</param>
+        /// <returns>Generated handwriting image result</returns>
+        public async Task<GenerateResult> GenerateHandwritingAsync(
+            string username,
+            string text,
+            int charHeight = 64,
+            double lineSpacing = 1.5,
+            double variation = 0.1)
+        {
+            ThrowIfDisposed();
+
+            try
+            {
+                var requestData = new Dictionary<string, object>
+                {
+                    { "username", username },
+                    { "text", text },
+                    { "char_height", charHeight },
+                    { "line_spacing", lineSpacing },
+                    { "variation", variation }
+                };
+
+                string json = _serializer.Serialize(requestData);
+                var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+                var response = await _httpClient.PostAsync($"{_baseUrl}/api/generate", content);
+                string responseBody = await response.Content.ReadAsStringAsync();
+
+                var result = _serializer.Deserialize<Dictionary<string, object>>(responseBody);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    return new GenerateResult
+                    {
+                        Success = true,
+                        ImageBase64 = GetStringValue(result, "image", ""),
+                        Width = GetIntValue(result, "width", 0),
+                        Height = GetIntValue(result, "height", 0)
+                    };
+                }
+                else
+                {
+                    return GenerateResult.CreateError(
+                        GetStringValue(result, "error", "Generation failed"));
+                }
+            }
+            catch (Exception ex)
+            {
+                return GenerateResult.CreateError(ex.Message);
+            }
+        }
+
+        #endregion
+
         #region Users & Models
 
         /// <summary>

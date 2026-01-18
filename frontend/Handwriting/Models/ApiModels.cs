@@ -168,5 +168,26 @@ namespace Handwriting.Models
             ModelExists ? $"{Username} ✓" : Username;
     }
 
+    /// <summary>
+    /// Result from text-to-handwriting generation.
+    /// </summary>
+    public class GenerateResult
+    {
+        public bool Success { get; set; }
+        public string ImageBase64 { get; set; }
+        public int Width { get; set; }
+        public int Height { get; set; }
+        public string Error { get; set; }
+
+        public static GenerateResult CreateError(string error)
+        {
+            return new GenerateResult
+            {
+                Success = false,
+                Error = error
+            };
+        }
+    }
+
     #endregion
 }
