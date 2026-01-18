@@ -1,0 +1,76 @@
+# Handwriting Recognition Training Configuration
+# ================================================
+
+# Model Architecture
+model:
+  input_shape: [64, 64, 3]
+  num_classes: 76
+  architecture:
+    conv_layers:
+      - filters: 32
+        kernel_size: 3
+        activation: relu
+      - filters: 64
+        kernel_size: 3
+        activation: relu
+      - filters: 64
+        kernel_size: 3
+        activation: relu
+    dense_layers:
+      - units: 64
+        activation: relu
+    output_activation: softmax
+
+# Training Parameters
+training:
+  epochs: 50
+  batch_size: 32
+  learning_rate: 0.001
+  optimizer: adam
+  loss: sparse_categorical_crossentropy
+
+# Data Split Ratios
+data:
+  validation_split: 0.15
+  test_split: 0.15
+  random_seed: 42
+  shuffle: true
+
+# Augmentation Settings
+augmentation:
+  enabled: true
+  scale_range: [0.8, 1.2]
+  rotation_range: [-10, 10]
+  color_transforms: true
+  noise: false
+  samples_per_image: 25
+
+# Callbacks
+callbacks:
+  early_stopping:
+    enabled: true
+    patience: 10
+    monitor: val_loss
+    restore_best_weights: true
+  
+  reduce_lr:
+    enabled: true
+    factor: 0.5
+    patience: 5
+    min_lr: 0.000001
+  
+  model_checkpoint:
+    enabled: true
+    monitor: val_accuracy
+    save_best_only: true
+  
+  tensorboard:
+    enabled: true
+    histogram_freq: 1
+
+# Paths (relative to backend directory)
+paths:
+  data_dir: data/raw
+  processed_dir: data/processed
+  checkpoint_dir: models/checkpoints
+  log_dir: logs
