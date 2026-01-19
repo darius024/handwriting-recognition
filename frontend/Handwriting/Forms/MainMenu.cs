@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using Handwriting.Services;
 
 namespace Handwriting
 {
@@ -19,6 +20,7 @@ namespace Handwriting
             Height = Screen.PrimaryScreen.Bounds.Height;
 
             CenterControls();
+            UpdateUserDisplay();
         }
 
         #endregion
@@ -31,6 +33,21 @@ namespace Handwriting
             buttonCaptureSamples.Left = (ClientSize.Width - buttonCaptureSamples.Width) / 2;
             buttonRecognizeText.Left = (ClientSize.Width - buttonRecognizeText.Width) / 2;
             buttonTextToHandwriting.Left = (ClientSize.Width - buttonTextToHandwriting.Width) / 2;
+        }
+
+        private void UpdateUserDisplay()
+        {
+            if (UserSession.IsLoggedIn)
+            {
+                labelCurrentUser.Text = $"Logged in as: {UserSession.CurrentUsername}";
+                labelCurrentUser.Visible = true;
+                buttonLogout.Visible = true;
+            }
+            else
+            {
+                labelCurrentUser.Visible = false;
+                buttonLogout.Visible = false;
+            }
         }
 
         #endregion
@@ -53,6 +70,22 @@ namespace Handwriting
         {
             Hide();
             new TextToHandwriting().Show();
+        }
+
+        private void buttonLogout_Click(object sender, EventArgs e)
+        {
+            var result = MessageBox.Show(
+                "Are you sure you want to logout?",
+                "Logout",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (result == DialogResult.Yes)
+            {
+                UserSession.Logout();
+                Hide();
+                new Login().Show();
+            }
         }
 
         #endregion

@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using Handwriting.Config;
 using Handwriting.Models;
 using Handwriting.Services;
+using System.Linq;
 
 namespace Handwriting
 {
@@ -65,6 +66,13 @@ namespace Handwriting
         {
             InitializePictureBoxes();
             InitializeBitmaps();
+            
+            // Pre-fill with current user if logged in
+            if (UserSession.IsLoggedIn)
+            {
+                textBoxProfileName.Text = UserSession.CurrentUsername;
+            }
+            
             await CheckApiConnectionAsync();
         }
 

@@ -39,7 +39,7 @@ namespace Handwriting
         private void buttonStart_Click(object sender, EventArgs e)
         {
             Hide();
-            new MainMenu().Show();
+            new Login().Show();
         }
 
         #endregion

@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using Handwriting.Config;
 using Handwriting.Models;
@@ -98,10 +99,27 @@ namespace Handwriting
                 }
             }
 
-            // Select first item if available
+            // Select current user if logged in, otherwise first item
             if (comboBoxProfile.Items.Count > 0)
             {
-                comboBoxProfile.SelectedIndex = 0;
+                if (UserSession.IsLoggedIn)
+                {
+                    // Try to find and select the current user
+                    int userIndex = -1;
+                    for (int i = 0; i < comboBoxProfile.Items.Count; i++)
+                    {
+                        if (comboBoxProfile.Items[i].ToString() == UserSession.CurrentUsername)
+                        {
+                            userIndex = i;
+                            break;
+                        }
+                    }
+                    comboBoxProfile.SelectedIndex = userIndex >= 0 ? userIndex : 0;
+                }
+                else
+                {
+                    comboBoxProfile.SelectedIndex = 0;
+                }
             }
         }
 

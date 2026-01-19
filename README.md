@@ -2,7 +2,7 @@
 
 A complete handwriting recognition and generation system featuring a Windows Forms frontend and a Python ML backend with TensorFlow.
 
-![Version](https://img.shields.io/badge/version-2.0.0-blue)
+![Version](https://img.shields.io/badge/version-2.1.0-blue)
 ![Python](https://img.shields.io/badge/python-3.8+-green)
 ![.NET](https://img.shields.io/badge/.NET-4.7.2-purple)
 ![License](https://img.shields.io/badge/license-MIT-orange)
@@ -43,8 +43,8 @@ HandwritingML/
 │
 └── frontend/                   # C# Windows Forms App
     └── Handwriting/
-        ├── Forms/             # UI Forms
-        ├── Services/          # API client
+        ├── Forms/             # UI Forms (Login, MainMenu, etc.)
+        ├── Services/          # API client, UserSession
         ├── Models/            # DTOs
         └── Config/            # App settings
 ```
@@ -89,10 +89,18 @@ msbuild Handwriting.csproj /p:Configuration=Release
 
 ## Workflow
 
+### Getting Started
+
+1. **Launch the App**: Click "Start Application" on the welcome screen
+2. **Login or Create Profile**: 
+   - Select an existing profile from the dropdown, OR
+   - Enter a new profile name and click "Create & Login"
+3. **Main Menu**: Access all features from the main menu
+
 ### Training Your Handwriting Model
 
-1. **Capture Samples**: Open the app → "Capture Samples" → Draw each character
-2. **Save & Upload**: Enter your profile name → Click "Save"
+1. **Capture Samples**: From main menu → "Capture Handwriting Samples" → Draw each character
+2. **Save & Upload**: Your profile name is pre-filled → Click "Save"
 3. **Train Model**: Click "Train Model" → Wait for completion (~5-30 min)
 4. **Recognition Ready**: Your personalized model is now ready
 
@@ -188,11 +196,14 @@ This project was originally created as a high school computer science project (A
 - Simple image capture
 - Manual file-based training
 
-**Current Version (2.0)**
+**Current Version (2.1)**
 - Complete ML pipeline with TensorFlow
 - REST API for frontend-backend communication  
 - Advanced data augmentation for robust training
-- Text-to-handwriting generation
+- Text-to-handwriting generation with UI
+- User login/profile management system
+- Session-based user tracking across forms
+- Local sample storage with backend sync
 - Modular, well-documented codebase
 - Proper software engineering practices
 

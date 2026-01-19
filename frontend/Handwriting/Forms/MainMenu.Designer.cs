@@ -32,6 +32,8 @@ namespace Handwriting
             this.buttonCaptureSamples = new System.Windows.Forms.Button();
             this.labelTitle = new System.Windows.Forms.Label();
             this.buttonTextToHandwriting = new System.Windows.Forms.Button();
+            this.labelCurrentUser = new System.Windows.Forms.Label();
+            this.buttonLogout = new System.Windows.Forms.Button();
             this.SuspendLayout();
             // 
             // buttonRecognizeText
@@ -88,12 +90,40 @@ namespace Handwriting
             this.buttonTextToHandwriting.UseVisualStyleBackColor = false;
             this.buttonTextToHandwriting.Click += new System.EventHandler(this.buttonTextToHandwriting_Click);
             // 
+            // labelCurrentUser
+            // 
+            this.labelCurrentUser.AutoSize = true;
+            this.labelCurrentUser.BackColor = System.Drawing.Color.Transparent;
+            this.labelCurrentUser.Font = new System.Drawing.Font("Microsoft Sans Serif", 14F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.labelCurrentUser.ForeColor = System.Drawing.Color.DarkSlateGray;
+            this.labelCurrentUser.Location = new System.Drawing.Point(30, 30);
+            this.labelCurrentUser.Name = "labelCurrentUser";
+            this.labelCurrentUser.Size = new System.Drawing.Size(200, 29);
+            this.labelCurrentUser.TabIndex = 8;
+            this.labelCurrentUser.Text = "Logged in as: User";
+            // 
+            // buttonLogout
+            // 
+            this.buttonLogout.BackColor = System.Drawing.Color.LightCoral;
+            this.buttonLogout.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.buttonLogout.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.buttonLogout.ForeColor = System.Drawing.Color.White;
+            this.buttonLogout.Location = new System.Drawing.Point(30, 70);
+            this.buttonLogout.Name = "buttonLogout";
+            this.buttonLogout.Size = new System.Drawing.Size(120, 40);
+            this.buttonLogout.TabIndex = 9;
+            this.buttonLogout.Text = "Logout";
+            this.buttonLogout.UseVisualStyleBackColor = false;
+            this.buttonLogout.Click += new System.EventHandler(this.buttonLogout_Click);
+            // 
             // MainMenu
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.PeachPuff;
             this.ClientSize = new System.Drawing.Size(1539, 844);
+            this.Controls.Add(this.buttonLogout);
+            this.Controls.Add(this.labelCurrentUser);
             this.Controls.Add(this.buttonTextToHandwriting);
             this.Controls.Add(this.buttonRecognizeText);
             this.Controls.Add(this.buttonCaptureSamples);
@@ -114,5 +144,7 @@ namespace Handwriting
         private System.Windows.Forms.Button buttonCaptureSamples;
         private System.Windows.Forms.Label labelTitle;
         private System.Windows.Forms.Button buttonTextToHandwriting;
+        private System.Windows.Forms.Label labelCurrentUser;
+        private System.Windows.Forms.Button buttonLogout;
     }
 }

@@ -80,7 +80,24 @@ namespace Handwriting
 
                 if (comboBoxProfile.Items.Count > 0)
                 {
-                    comboBoxProfile.SelectedIndex = 0;
+                    // Select current user if logged in, otherwise first item
+                    if (UserSession.IsLoggedIn)
+                    {
+                        int userIndex = -1;
+                        for (int i = 0; i < comboBoxProfile.Items.Count; i++)
+                        {
+                            if (comboBoxProfile.Items[i].ToString() == UserSession.CurrentUsername)
+                            {
+                                userIndex = i;
+                                break;
+                            }
+                        }
+                        comboBoxProfile.SelectedIndex = userIndex >= 0 ? userIndex : 0;
+                    }
+                    else
+                    {
+                        comboBoxProfile.SelectedIndex = 0;
+                    }
                     UpdateStatus("Connected to ML Backend. Ready to generate!", Color.Green);
                 }
                 else

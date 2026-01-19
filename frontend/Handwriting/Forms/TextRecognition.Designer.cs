@@ -37,6 +37,8 @@ namespace Handwriting
             this.comboBoxProfile = new System.Windows.Forms.ComboBox();
             this.labelProfile = new System.Windows.Forms.Label();
             this.buttonGoBack = new System.Windows.Forms.Button();
+            this.labelStatus = new System.Windows.Forms.Label();
+            this.buttonRefreshProfiles = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)(this.pictureBoxInput)).BeginInit();
             this.SuspendLayout();
             // 
@@ -145,11 +147,35 @@ namespace Handwriting
             this.buttonGoBack.UseVisualStyleBackColor = false;
             this.buttonGoBack.Click += new System.EventHandler(this.buttonGoBack_Click);
             // 
+            // labelStatus
+            // 
+            this.labelStatus.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Italic, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.labelStatus.ForeColor = System.Drawing.Color.Gray;
+            this.labelStatus.Location = new System.Drawing.Point(44, 680);
+            this.labelStatus.Name = "labelStatus";
+            this.labelStatus.Size = new System.Drawing.Size(666, 30);
+            this.labelStatus.TabIndex = 9;
+            this.labelStatus.Text = "Ready";
+            // 
+            // buttonRefreshProfiles
+            // 
+            this.buttonRefreshProfiles.BackColor = System.Drawing.Color.LightSteelBlue;
+            this.buttonRefreshProfiles.Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.buttonRefreshProfiles.Location = new System.Drawing.Point(1504, 125);
+            this.buttonRefreshProfiles.Name = "buttonRefreshProfiles";
+            this.buttonRefreshProfiles.Size = new System.Drawing.Size(100, 35);
+            this.buttonRefreshProfiles.TabIndex = 10;
+            this.buttonRefreshProfiles.Text = "Refresh";
+            this.buttonRefreshProfiles.UseVisualStyleBackColor = false;
+            this.buttonRefreshProfiles.Click += new System.EventHandler(this.buttonRefreshProfiles_Click);
+            // 
             // TextRecognition
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(1924, 1040);
+            this.Controls.Add(this.buttonRefreshProfiles);
+            this.Controls.Add(this.labelStatus);
             this.Controls.Add(this.buttonGoBack);
             this.Controls.Add(this.labelProfile);
             this.Controls.Add(this.comboBoxProfile);
@@ -180,5 +206,7 @@ namespace Handwriting
         private System.Windows.Forms.ComboBox comboBoxProfile;
         private System.Windows.Forms.Label labelProfile;
         private System.Windows.Forms.Button buttonGoBack;
+        private System.Windows.Forms.Label labelStatus;
+        private System.Windows.Forms.Button buttonRefreshProfiles;
     }
 }
