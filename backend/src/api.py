@@ -634,7 +634,7 @@ def generate_handwriting():
     }
     """
     try:
-        from .text_to_handwriting import HandwritingGenerator
+        from text_to_handwriting import HandwritingGenerator
         
         data = request.get_json()
         username = data.get('username')
@@ -686,7 +686,7 @@ def generate_handwriting():
 def get_available_characters(username: str):
     """Get available characters for a user's handwriting."""
     try:
-        from .text_to_handwriting import HandwritingGenerator
+        from text_to_handwriting import HandwritingGenerator
         
         generator = HandwritingGenerator(username=username)
         

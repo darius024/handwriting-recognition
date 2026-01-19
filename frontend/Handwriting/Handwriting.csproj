@@ -86,6 +86,12 @@
     <Compile Include="Forms\TextRecognition.Designer.cs">
       <DependentUpon>TextRecognition.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\TextToHandwriting.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\TextToHandwriting.Designer.cs">
+      <DependentUpon>TextToHandwriting.cs</DependentUpon>
+    </Compile>
     
     <!-- Properties -->
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -112,6 +118,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\TextRecognition.resx">
       <DependentUpon>TextRecognition.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\TextToHandwriting.resx">
+      <DependentUpon>TextToHandwriting.cs</DependentUpon>
     </EmbeddedResource>
     
     <!-- Properties Resources -->

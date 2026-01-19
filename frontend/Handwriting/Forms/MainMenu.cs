@@ -30,6 +30,7 @@ namespace Handwriting
             labelTitle.Left = (ClientSize.Width - labelTitle.Width) / 2;
             buttonCaptureSamples.Left = (ClientSize.Width - buttonCaptureSamples.Width) / 2;
             buttonRecognizeText.Left = (ClientSize.Width - buttonRecognizeText.Width) / 2;
+            buttonTextToHandwriting.Left = (ClientSize.Width - buttonTextToHandwriting.Width) / 2;
         }
 
         #endregion
@@ -46,6 +47,12 @@ namespace Handwriting
         {
             Hide();
             new TextRecognition().Show();
+        }
+
+        private void buttonTextToHandwriting_Click(object sender, EventArgs e)
+        {
+            Hide();
+            new TextToHandwriting().Show();
         }
 
         #endregion

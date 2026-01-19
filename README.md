@@ -15,9 +15,11 @@ A complete handwriting recognition and generation system featuring a Windows For
 - Recognize handwritten text from images
 
 ### ✍️ Text to Handwriting
-- Generate handwritten images from ASCII text
+- Generate handwritten images from ASCII text using the UI
 - Uses your personal handwriting samples
+- Configurable character size, line spacing, and variation
 - Natural variation for realistic output
+- Save images or copy to clipboard
 
 ## Architecture
 
@@ -101,13 +103,25 @@ msbuild Handwriting.csproj /p:Configuration=Release
 3. Upload a handwriting image
 4. Click "Convert" to recognize text
 
-### Generating Handwriting (API)
+### Generating Handwriting from Text
+
+1. Go to "Text → Handwriting" from the main menu
+2. Select your profile (must have handwriting samples captured)
+3. Enter the text you want to convert
+4. Adjust settings:
+   - **Character Height**: Size of characters in pixels (24-256)
+   - **Line Spacing**: Vertical space between lines (1.0-3.0)
+   - **Natural Variation**: Random variation for realistic look (0-100%)
+5. Click "Generate" to create the handwriting image
+6. Save the image or copy to clipboard
+
+You can also use the API directly:
 
 ```bash
 # Generate handwriting from text
 curl -X POST http://localhost:5000/api/generate \
   -H "Content-Type: application/json" \
-  -d '{"username": "YourProfile", "text": "Hello World!"}'
+  -d '{"username": "YourProfile", "text": "Hello World!", "char_height": 64, "line_spacing": 1.5, "variation": 0.15}'
 ```
 
 ## API Endpoints

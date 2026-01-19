@@ -31,6 +31,7 @@ namespace Handwriting
             this.buttonRecognizeText = new System.Windows.Forms.Button();
             this.buttonCaptureSamples = new System.Windows.Forms.Button();
             this.labelTitle = new System.Windows.Forms.Label();
+            this.buttonTextToHandwriting = new System.Windows.Forms.Button();
             this.SuspendLayout();
             // 
             // buttonRecognizeText
@@ -39,7 +40,7 @@ namespace Handwriting
             this.buttonRecognizeText.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.buttonRecognizeText.Font = new System.Drawing.Font("Ravie", 24F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.buttonRecognizeText.ForeColor = System.Drawing.Color.LightYellow;
-            this.buttonRecognizeText.Location = new System.Drawing.Point(686, 597);
+            this.buttonRecognizeText.Location = new System.Drawing.Point(686, 540);
             this.buttonRecognizeText.Name = "buttonRecognizeText";
             this.buttonRecognizeText.Size = new System.Drawing.Size(500, 75);
             this.buttonRecognizeText.TabIndex = 6;
@@ -53,7 +54,7 @@ namespace Handwriting
             this.buttonCaptureSamples.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.buttonCaptureSamples.Font = new System.Drawing.Font("Ravie", 24F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.buttonCaptureSamples.ForeColor = System.Drawing.Color.Ivory;
-            this.buttonCaptureSamples.Location = new System.Drawing.Point(532, 491);
+            this.buttonCaptureSamples.Location = new System.Drawing.Point(532, 430);
             this.buttonCaptureSamples.Name = "buttonCaptureSamples";
             this.buttonCaptureSamples.Size = new System.Drawing.Size(800, 75);
             this.buttonCaptureSamples.TabIndex = 5;
@@ -73,12 +74,27 @@ namespace Handwriting
             this.labelTitle.TabIndex = 4;
             this.labelTitle.Text = "Handwriting Recognition";
             // 
+            // buttonTextToHandwriting
+            // 
+            this.buttonTextToHandwriting.BackColor = System.Drawing.Color.MediumSlateBlue;
+            this.buttonTextToHandwriting.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.buttonTextToHandwriting.Font = new System.Drawing.Font("Ravie", 24F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.buttonTextToHandwriting.ForeColor = System.Drawing.Color.White;
+            this.buttonTextToHandwriting.Location = new System.Drawing.Point(686, 650);
+            this.buttonTextToHandwriting.Name = "buttonTextToHandwriting";
+            this.buttonTextToHandwriting.Size = new System.Drawing.Size(500, 75);
+            this.buttonTextToHandwriting.TabIndex = 7;
+            this.buttonTextToHandwriting.Text = "Text → Handwriting";
+            this.buttonTextToHandwriting.UseVisualStyleBackColor = false;
+            this.buttonTextToHandwriting.Click += new System.EventHandler(this.buttonTextToHandwriting_Click);
+            // 
             // MainMenu
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.PeachPuff;
             this.ClientSize = new System.Drawing.Size(1539, 844);
+            this.Controls.Add(this.buttonTextToHandwriting);
             this.Controls.Add(this.buttonRecognizeText);
             this.Controls.Add(this.buttonCaptureSamples);
             this.Controls.Add(this.labelTitle);
@@ -97,5 +113,6 @@ namespace Handwriting
         private System.Windows.Forms.Button buttonRecognizeText;
         private System.Windows.Forms.Button buttonCaptureSamples;
         private System.Windows.Forms.Label labelTitle;
+        private System.Windows.Forms.Button buttonTextToHandwriting;
     }
 }
