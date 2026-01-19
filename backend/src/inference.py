@@ -10,7 +10,7 @@ Features:
 - Batch prediction
 - Confidence scores and top-k predictions
 
-Author: Aron Darius-Ioan
+Author: HandwritingML Contributors
 """
 
 import os

@@ -3,7 +3,7 @@ Text to Handwriting Generator
 
 Generates handwritten text images from ASCII text using a user's handwriting samples.
 
-Author: Aron Darius-Ioan
+Author: HandwritingML Contributors
 """
 
 import os
@@ -19,7 +19,8 @@ from dataset_generator import normalize_label
 
 
 # Character to folder name mapping
-# Maps typed characters to folder names used in the raw data directory
+# Maps typed characters to readable folder names used in the raw data directory
+# These names match the labels used by CharacterInput.cs in the frontend
 CHAR_TO_FOLDER = {
     # Lowercase letters - direct mapping
     **{chr(c): chr(c) for c in range(ord('a'), ord('z') + 1)},
@@ -27,36 +28,39 @@ CHAR_TO_FOLDER = {
     # Digits - direct mapping
     **{str(d): str(d) for d in range(10)},
     
-    # Special characters - map to folder names
-    '!': '!',
-    '"': 'quatation_mark',  # Note: typo in original data
-    "'": 'quatation_mark',
-    '#': '#',
-    '$': '$',
-    '@': '@',
-    '%': '%',
+    # Special characters - readable folder names
+    '!': 'exclamation',
+    '"': 'quote',
+    "'": 'quote',
+    '#': 'hashtag',
+    '$': 'dollar',
+    '@': 'at',
+    '%': 'percent',
     '*': 'asterisk',
     '/': 'slash',
-    '\\': 'slash',  # Backslash uses same as slash
-    '+': '+',
-    '-': '-',
+    '\\': 'slash',
+    '+': 'plus',
+    '-': 'dash',
     '.': 'period',
-    ',': 'period',  # Use period for comma if comma not available
+    ',': 'period',  # Use period for comma if not available
     ':': 'colon',
-    ';': ';',
-    '?': 'question_mark',
-    '<': 'less_than',
-    '>': 'greater_than',
-    '=': '=',
-    '^': '^',
-    '(': '(',
-    ')': ')',
-    '[': '[',
-    ']': ']',
-    '{': '{',
-    '}': '}',
-    '_': '-',  # Underscore uses dash if not available
+    ';': 'semicolon',
+    '?': 'question',
+    '<': 'less',
+    '>': 'greater',
+    '=': 'equals',
+    '^': 'caret',
+    '(': 'lparen',
+    ')': 'rparen',
+    '[': 'lbracket',
+    ']': 'rbracket',
+    '{': 'lbrace',
+    '}': 'rbrace',
+    '_': 'underscore',
 }
+
+# Alias for backwards compatibility with tests
+CHAR_TO_LABEL = CHAR_TO_FOLDER
 
 
 class HandwritingGenerator:
@@ -157,12 +161,12 @@ class HandwritingGenerator:
             images = self._char_cache[folder_name]
             return random.choice(images).copy()
         
-        # Try direct match with character
+        # Try direct match with character (for letters/digits)
         if char in self._char_cache:
             images = self._char_cache[char]
             return random.choice(images).copy()
         
-        # Try lowercase version
+        # Try lowercase version for case-insensitive matching
         if char.lower() in self._char_cache:
             images = self._char_cache[char.lower()]
             return random.choice(images).copy()

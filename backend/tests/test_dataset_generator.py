@@ -31,10 +31,10 @@ class TestNormalizeLabel:
     
     def test_special_characters(self):
         """Special characters should be normalized."""
-        # Test some special character mappings
-        assert normalize_label('!') in ['!', 'exclamation', 'bang']
-        assert normalize_label('.') in ['.', 'period', 'dot']
-        assert normalize_label('?') in ['?', 'question', 'question_mark']
+        # Test readable folder name mappings
+        assert normalize_label('exclamation') == 'exclamation'
+        assert normalize_label('period') == 'period'
+        assert normalize_label('question') == 'question'
     
     def test_uppercase_preserved_or_converted(self):
         """Uppercase letters should be handled consistently."""

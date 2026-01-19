@@ -4,7 +4,7 @@ Configuration Management for Handwriting Recognition
 Centralized configuration for dataset generation, training, and inference.
 All parameters can be customized via YAML files or programmatically.
 
-Author: Aron Darius-Ioan
+Author: HandwritingML Contributors
 """
 
 import os

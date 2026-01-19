@@ -58,7 +58,7 @@ namespace Handwriting
             this.labelAuthor.Name = "labelAuthor";
             this.labelAuthor.Size = new System.Drawing.Size(321, 48);
             this.labelAuthor.TabIndex = 2;
-            this.labelAuthor.Text = "Aron Darius-Ioan";
+            this.labelAuthor.Text = "HandwritingML";
             // 
             // labelSupervisor
             // 

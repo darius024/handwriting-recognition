@@ -11,7 +11,7 @@ Complete training pipeline with:
 Usage:
     python train.py --dataset data/processed/my_dataset --epochs 50
 
-Author: Aron Darius-Ioan
+Author: HandwritingML Contributors
 """
 
 import os

@@ -11,7 +11,7 @@ Models:
 
 All models accept grayscale (1 channel) or RGB (3 channel) input.
 
-Author: Aron Darius-Ioan
+Author: HandwritingML Contributors
 """
 
 import tensorflow as tf

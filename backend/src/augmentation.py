@@ -17,7 +17,7 @@ Key augmentations for handwriting:
 IMPORTANT: We do NOT use horizontal/vertical flips as they would change
 the meaning of characters (e.g., 'b' would become 'd').
 
-Author: Aron Darius-Ioan
+Author: HandwritingML Contributors
 """
 
 import cv2

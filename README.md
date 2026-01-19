@@ -2,7 +2,7 @@
 
 A **bidirectional** handwriting system that converts handwriting to text AND text to handwriting. This project demonstrates a cost-efficient approach to personalized handwriting recognition by training user-specific models on minimal data samples.
 
-> **Final Year High School Project** (Atestat) — Computer Science
+> A personalized handwriting recognition and generation system
 
 ![Python](https://img.shields.io/badge/python-3.8+-green)
 ![.NET](https://img.shields.io/badge/.NET-4.7.2-purple)

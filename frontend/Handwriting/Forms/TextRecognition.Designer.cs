@@ -190,6 +190,7 @@ namespace Handwriting
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Text Recognition";
             this.TopMost = true;
+            this.Load += new System.EventHandler(this.TextRecognition_Load);
             ((System.ComponentModel.ISupportInitialize)(this.pictureBoxInput)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();

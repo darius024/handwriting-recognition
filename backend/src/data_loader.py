@@ -9,7 +9,7 @@ recognition model. It supports:
 - On-the-fly preprocessing
 - Class weight calculation for imbalanced data
 
-Author: Aron Darius-Ioan
+Author: HandwritingML Contributors
 """
 
 import os

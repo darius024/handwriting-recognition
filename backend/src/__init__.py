@@ -32,11 +32,11 @@ Quick Start:
     5. Start API server:
         python run_server.py
 
-Author: Aron Darius-Ioan
+Author: HandwritingML Contributors
 """
 
-__version__ = "2.0.0"
-__author__ = "Aron Darius-Ioan"
+__version__ = "2.1.0"
+__author__ = "HandwritingML Contributors"
 
 # Note: Lazy imports to avoid loading TensorFlow when not needed
 # Direct imports available in individual modules

@@ -8,7 +8,7 @@ setup(
     name="handwriting-recognition",
     version="1.0.0",
     description="Machine learning backend for handwriting recognition",
-    author="Aron Darius-Ioan",
+    author="HandwritingML Contributors",
     packages=find_packages(),
     python_requires=">=3.8",
     install_requires=[

@@ -14,7 +14,7 @@ Workflow:
     4. Create train/validation/test splits
     5. Generate metadata and statistics
 
-Author: Aron Darius-Ioan
+Author: HandwritingML Contributors
 """
 
 import os
@@ -37,69 +37,82 @@ from augmentation import HandwritingAugmenter, center_and_pad, ensure_grayscale
 
 # Standard character classes for handwriting recognition
 # Maps folder names to standardized labels
+# Folder names use readable format from CharacterInput.cs
 
 FOLDER_TO_LABEL = {
-    # Lowercase letters
+    # Lowercase letters - direct mapping
     'a': 'a', 'b': 'b', 'c': 'c', 'd': 'd', 'e': 'e', 'f': 'f', 'g': 'g',
     'h': 'h', 'i': 'i', 'j': 'j', 'k': 'k', 'l': 'l', 'm': 'm', 'n': 'n',
     'o': 'o', 'p': 'p', 'q': 'q', 'r': 'r', 's': 's', 't': 't', 'u': 'u',
     'v': 'v', 'w': 'w', 'x': 'x', 'y': 'y', 'z': 'z',
     
-    # Digits
+    # Digits - direct mapping
     '0': '0', '1': '1', '2': '2', '3': '3', '4': '4',
     '5': '5', '6': '6', '7': '7', '8': '8', '9': '9',
     
-    # Special characters (folder names that are filesystem-safe)
-    '-': 'dash',
-    '+': 'plus',
-    '=': 'equals',
-    '*': 'asterisk',
+    # Special characters - readable folder names
+    'exclamation': 'exclamation',
+    'quote': 'quote',
+    'hashtag': 'hashtag',
+    'dollar': 'dollar',
+    'at': 'at',
+    'percent': 'percent',
     'asterisk': 'asterisk',
-    '/': 'slash',
     'slash': 'slash',
-    '.': 'period',
+    'plus': 'plus',
+    'dash': 'dash',
     'period': 'period',
-    ',': 'comma',
-    ':': 'colon',
     'colon': 'colon',
-    ';': 'semicolon',
-    '!': 'exclamation',
-    '?': 'question',
-    'question_mark': 'question',
-    '@': 'at',
-    '#': 'hashtag',
-    '$': 'dollar',
-    '%': 'percent',
-    '^': 'caret',
-    '&': 'ampersand',
-    '(': 'lparen',
-    ')': 'rparen',
-    '[': 'lbracket',
-    ']': 'rbracket',
-    '{': 'lbrace',
-    '}': 'rbrace',
-    '<': 'less',
-    'less_than': 'less',
-    '>': 'greater',
-    'greater_than': 'greater',
-    '"': 'quote',
-    'quatation_mark': 'quote',  # Note: typo in original data
-    'quotation_mark': 'quote',
-    "'": 'apostrophe',
-    '\\': 'backslash',
-    '_': 'underscore',
+    'semicolon': 'semicolon',
+    'question': 'question',
+    'less': 'less',
+    'greater': 'greater',
+    'equals': 'equals',
+    'caret': 'caret',
+    'lparen': 'lparen',
+    'rparen': 'rparen',
+    'lbracket': 'lbracket',
+    'rbracket': 'rbracket',
+    'lbrace': 'lbrace',
+    'rbrace': 'rbrace',
+    'underscore': 'underscore',
+    'backslash': 'backslash',
+    'ampersand': 'ampersand',
+    'comma': 'comma',
+    'apostrophe': 'apostrophe',
 }
 
-# Reverse mapping for display
+# Reverse mapping: label -> display character
 LABEL_TO_CHAR = {
-    'dash': '-', 'plus': '+', 'equals': '=', 'asterisk': '*',
-    'slash': '/', 'period': '.', 'comma': ',', 'colon': ':',
-    'semicolon': ';', 'exclamation': '!', 'question': '?',
-    'at': '@', 'hashtag': '#', 'dollar': '$', 'percent': '%',
-    'caret': '^', 'ampersand': '&', 'lparen': '(', 'rparen': ')',
-    'lbracket': '[', 'rbracket': ']', 'lbrace': '{', 'rbrace': '}',
-    'less': '<', 'greater': '>', 'quote': '"', 'apostrophe': "'",
-    'backslash': '\\', 'underscore': '_',
+    'exclamation': '!',
+    'quote': '"',
+    'hashtag': '#',
+    'dollar': '$',
+    'at': '@',
+    'percent': '%',
+    'asterisk': '*',
+    'slash': '/',
+    'plus': '+',
+    'dash': '-',
+    'period': '.',
+    'colon': ':',
+    'semicolon': ';',
+    'question': '?',
+    'less': '<',
+    'greater': '>',
+    'equals': '=',
+    'caret': '^',
+    'lparen': '(',
+    'rparen': ')',
+    'lbracket': '[',
+    'rbracket': ']',
+    'lbrace': '{',
+    'rbrace': '}',
+    'underscore': '_',
+    'backslash': '\\',
+    'ampersand': '&',
+    'comma': ',',
+    'apostrophe': "'",
 }
 
 
@@ -146,8 +159,8 @@ class DatasetGenerator:
     
     Example:
         generator = DatasetGenerator(
-            source_dir='data/raw/Aron Darius',
-            output_dir='data/processed/aron_dataset',
+            source_dir='data/raw/sample_user',
+            output_dir='data/processed/sample_dataset',
             samples_per_char=200
         )
         generator.generate()

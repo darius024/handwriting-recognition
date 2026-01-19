@@ -12,7 +12,7 @@ Endpoints:
     GET  /api/users              - List available user profiles
     GET  /api/models             - List trained models
 
-Author: Aron Darius-Ioan
+Author: HandwritingML Contributors
 """
 
 import os
@@ -712,7 +712,7 @@ def health_check():
     return jsonify({
         'status': 'healthy',
         'service': 'Handwriting Recognition API',
-        'version': '2.0.0',
+        'version': '2.1.0',
         'timestamp': datetime.now().isoformat()
     })
 
@@ -724,7 +724,7 @@ def health_check():
 def run_server(host: str = '0.0.0.0', port: int = 5000, debug: bool = False):
     """Run the Flask server."""
     print("=" * 60)
-    print("HANDWRITING RECOGNITION API SERVER v2.0")
+    print("HANDWRITING RECOGNITION API SERVER v2.1")
     print("=" * 60)
     print(f"\nServer starting on http://{host}:{port}")
     print(f"Data directory: {RAW_DATA_DIR}")
