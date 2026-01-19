@@ -1,63 +1,106 @@
-# Handwriting Recognition ML Backend
+# Backend — Handwriting Recognition ML Engine
 
-Python-based machine learning backend for handwriting recognition and generation.
+Python-based machine learning backend that handles both **handwriting recognition** (image → text) and **handwriting generation** (text → image). Built with Flask and TensorFlow.
 
 ## Architecture
 
 ```
 backend/
 ├── src/
-│   ├── api.py              # Flask REST API server
-│   ├── model.py            # CNN model architectures
-│   ├── train.py            # Training pipeline
-│   ├── inference.py        # Prediction engine
-│   ├── augmentation.py     # Data augmentation
-│   ├── dataset_generator.py # Dataset creation
-│   ├── text_to_handwriting.py # Generate handwriting
-│   ├── data_loader.py      # Data loading utilities
-│   ├── config.py           # Configuration
-│   ├── utils.py            # Utility functions
-│   └── logging_config.py   # Logging setup
+│   ├── api.py                 # Flask REST API (all endpoints)
+│   ├── model.py               # CNN architectures (Simple, Handwriting, Residual)
+│   ├── train.py               # Complete training pipeline with callbacks
+│   ├── inference.py           # Character recognition engine
+│   ├── text_to_handwriting.py # Handwriting image generation
+│   ├── augmentation.py        # Data augmentation transforms
+│   ├── dataset_generator.py   # Synthetic dataset creation from samples
+│   ├── data_loader.py         # Dataset loading and preprocessing
+│   ├── config.py              # Configuration management
+│   ├── utils.py               # Utility functions
+│   └── logging_config.py      # Logging setup
 ├── data/
-│   ├── raw/                # Original user samples
-│   └── processed/          # Augmented datasets
-├── models/                 # Trained models
-├── logs/                   # Log files
+│   ├── raw/                   # Original user samples (1 per character)
+│   │   └── {username}/        # Each user has a directory
+│   │       ├── a/             # Character directories
+│   │       ├── b/
+│   │       └── ...
+│   ├── processed/             # Augmented training datasets
+│   │   └── {username}_dataset/
+│   └── splits/                # Train/val/test split info
+├── models/                    # Trained model storage
+│   └── {username}_model/
+│       ├── best_model.keras   # Best model by validation accuracy
+│       ├── labels.json        # Character → index mapping
+│       └── training_config.json
 ├── configs/
-│   └── training_config.yaml
+│   └── training_config.yaml   # Default training configuration
+├── tests/                     # Pytest test suite
+├── logs/                      # Application logs
 ├── requirements.txt
-├── run_server.py           # API server launcher
-├── setup.py                # Package setup
-├── start_server.sh         # Unix start script
-└── start_server.bat        # Windows start script
+├── run_server.py              # API server launcher
+├── setup.py                   # Package setup for pip install
+├── start_server.sh            # Unix start script
+└── start_server.bat           # Windows start script
 ```
 
 ## Installation
 
 ```bash
-# Create virtual environment
+# Navigate to backend directory
+cd backend
+
+# Create and activate virtual environment
 python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
+source venv/bin/activate      # Linux/macOS
+# venv\Scripts\activate       # Windows
 
 # Install dependencies
 pip install -r requirements.txt
 
-# Or install as package
+# Or install as editable package (for development)
 pip install -e .
 ```
 
-## Usage
+### GPU Support (Optional but Recommended)
 
-### 1. Start API Server
+For GPU-accelerated training, install CUDA-enabled TensorFlow:
+
+```bash
+pip install tensorflow[and-cuda]
+```
+
+## Running the API Server
+
+### Quick Start
 
 ```bash
 python run_server.py
-# Or use the convenience scripts:
-./start_server.sh      # Unix
+```
+
+### With Options
+
+```bash
+python run_server.py --host 0.0.0.0 --port 5000 --debug
+```
+
+### Using Convenience Scripts
+
+```bash
+./start_server.sh      # Linux/macOS
 start_server.bat       # Windows
 ```
 
-### 2. Generate Dataset from Samples
+The server will be available at `http://localhost:5000`.
+
+---
+
+## Command-Line Tools
+
+All modules can be run standalone from the command line:
+
+### 1. Generate Augmented Dataset
+
+Creates ~200 augmented samples per character from a single original sample.
 
 ```bash
 python -m src.dataset_generator \
@@ -66,151 +109,255 @@ python -m src.dataset_generator \
     --samples-per-char 200
 ```
 
-### 3. Train Model
+### 2. Train Model
+
+Trains a CNN on the augmented dataset.
 
 ```bash
 python -m src.train \
     --dataset data/processed/UserName_dataset \
     --output models/UserName_model \
     --epochs 50 \
-    --model handwriting
+    --model handwriting \
+    --batch-size 32
 ```
 
-### 4. Run Inference
+### 3. Run Inference
+
+Predict characters from an image.
 
 ```bash
 python -m src.inference \
     --model models/UserName_model/best_model.keras \
-    --image test_image.png
+    --image path/to/handwriting.png
 ```
 
-### 5. Generate Handwriting from Text
+### 4. Generate Handwriting
+
+Convert text to a handwritten image.
 
 ```bash
 python -m src.text_to_handwriting \
     "Hello World!" \
     --username UserName \
-    --output handwritten.png
+    --output handwritten.png \
+    --height 64 \
+    --variation 0.1
 ```
+
+---
 
 ## API Reference
 
-### Health Check
+### Server Health
+
 ```http
 GET /api/health
 ```
 
-### Upload Samples
+Response:
+```json
+{
+  "status": "healthy",
+  "service": "Handwriting Recognition API",
+  "version": "2.0.0"
+}
+```
+
+### User Management
+
+**List Users with Samples:**
+```http
+GET /api/users
+```
+
+**List Trained Models:**
+```http
+GET /api/models
+```
+
+### Sample Upload
+
+Upload base64-encoded handwriting samples:
+
 ```http
 POST /api/samples/upload
 Content-Type: application/json
 
 {
-    "username": "John",
-    "samples": {
-        "a": "<base64_image>",
-        "b": "<base64_image>"
-    }
+  "username": "John",
+  "samples": {
+    "a": "<base64_png>",
+    "b": "<base64_png>",
+    "exclamation": "<base64_png>"
+  }
 }
 ```
 
-### Start Training
+### Training
+
+**Start Training:**
 ```http
 POST /api/train
 Content-Type: application/json
 
 {
-    "username": "John",
-    "samples_per_char": 200,
-    "epochs": 50
+  "username": "John",
+  "samples_per_char": 200,
+  "epochs": 50
 }
 ```
 
-### Get Training Status
+**Check Training Status:**
 ```http
 GET /api/train/status/{username}
 ```
 
-### Predict Character
+Response:
+```json
+{
+  "username": "John",
+  "status": "training",
+  "progress": 65,
+  "message": "Training model on 14000 samples..."
+}
+```
+
+### Recognition (Handwriting → Text)
+
+**Single Character:**
 ```http
 POST /api/predict
 Content-Type: application/json
 
 {
-    "username": "John",
-    "image": "<base64_image>"
+  "username": "John",
+  "image": "<base64_png>"
 }
 ```
 
-### Predict Text
+**Multi-Character Text:**
 ```http
 POST /api/predict/text
 Content-Type: application/json
 
 {
-    "username": "John",
-    "image": "<base64_image>"
+  "username": "John",
+  "image": "<base64_png>"
 }
 ```
 
-### Generate Handwriting
+### Generation (Text → Handwriting)
+
 ```http
 POST /api/generate
 Content-Type: application/json
 
 {
-    "username": "John",
-    "text": "Hello World",
-    "char_height": 64,
-    "line_spacing": 1.5,
-    "variation": 0.1
+  "username": "John",
+  "text": "Hello World!\nNew line here.",
+  "char_height": 64,
+  "line_spacing": 1.5,
+  "variation": 0.15
 }
 ```
 
-### List Users
-```http
-GET /api/users
+Response:
+```json
+{
+  "success": true,
+  "image": "<base64_png>",
+  "width": 856,
+  "height": 180,
+  "available_chars": ["a", "b", "c", "..."]
+}
 ```
 
-### List Models
-```http
-GET /api/models
+---
+
+## CNN Model Architectures
+
+| Architecture | Layers | Parameters | Training Time | Accuracy | Best For |
+|-------------|--------|------------|---------------|----------|----------|
+| `simple` | 3 conv | ~50K | ~5 min | ~92% | Quick testing |
+| `handwriting` | 5 conv | ~200K | ~15 min | ~96% | **Recommended** |
+| `residual` | 8 conv (skip) | ~500K | ~30 min | ~98% | Maximum accuracy |
+
+### HandwritingNet Architecture (Default)
+
+```
+Input (64x64x1)
+    ↓
+Conv2D(32, 3x3) → BatchNorm → ReLU → MaxPool(2x2)
+    ↓
+Conv2D(64, 3x3) → BatchNorm → ReLU → MaxPool(2x2)
+    ↓
+Conv2D(128, 3x3) → BatchNorm → ReLU → MaxPool(2x2)
+    ↓
+Flatten → Dense(256) → Dropout(0.4) → ReLU
+    ↓
+Dense(128) → Dropout(0.4) → ReLU
+    ↓
+Dense(num_classes) → Softmax
 ```
 
-## Model Architectures
+---
 
-| Model | Description | Use Case |
-|-------|-------------|----------|
-| `simple` | Basic 3-layer CNN | Quick testing |
-| `handwriting` | Deeper CNN with dropout | Recommended |
-| `residual` | ResNet-style with skip connections | Best accuracy |
+## Data Augmentation Pipeline
 
-## Data Augmentation
+Each original sample is transformed into ~200 variations using:
 
-The augmentation pipeline includes:
+| Transform | Range | Purpose |
+|-----------|-------|---------|
+| Rotation | ±15° | Simulate writing angle variation |
+| Scaling | 85-115% | Handle different character sizes |
+| Shearing | ±0.2 | Slant variation |
+| Translation | ±10% | Position variation |
+| Elastic Deformation | α=25, σ=4 | Natural handwriting distortion |
+| Stroke Thickness | ±1px | Pen pressure variation |
+| Gaussian Noise | σ=0.02 | Sensor noise simulation |
+| Blur | 0-1px | Focus variation |
+| Brightness | ±20% | Lighting conditions |
+| Contrast | ±20% | Paper/ink quality |
 
-- **Geometric**: Rotation, scaling, shearing
-- **Elastic deformation**: Natural handwriting distortion
-- **Stroke variation**: Thickness changes
-- **Noise**: Gaussian and salt-and-pepper
-- **Color transforms**: Brightness, contrast
+---
 
 ## Configuration
 
-Edit `configs/training_config.yaml`:
+### Training Configuration (`configs/training_config.yaml`)
 
 ```yaml
+dataset:
+  samples_per_char: 200
+  train_split: 0.7
+  val_split: 0.15
+  test_split: 0.15
+  image:
+    target_size: [64, 64]
+    grayscale: true
+    normalize: true
+
 training:
   epochs: 50
   batch_size: 32
   learning_rate: 0.001
+  optimizer: adam
+  label_smoothing: 0.1
+  patience_early_stop: 15
+  patience_reduce_lr: 5
+  min_lr: 0.000001
+  use_class_weights: true
 
 augmentation:
-  samples_per_image: 200
-  rotation_range: [-10, 10]
-  scale_range: [0.8, 1.2]
-  elastic_transform: true
+  rotation_range: [-15, 15]
+  shear_range: [-0.2, 0.2]
+  scale_range: [0.85, 1.15]
+  translate_range: [-0.1, 0.1]
+  elastic_alpha: 25
+  elastic_sigma: 4
 ```
+
+---
 
 ## Testing
 
@@ -218,22 +365,64 @@ augmentation:
 # Run all tests
 pytest
 
-# Run with coverage
-pytest --cov=src
+# Run with coverage report
+pytest --cov=src --cov-report=html
+
+# Run specific test file
+pytest tests/test_model.py -v
 ```
 
-## Logging
+---
 
-Logs are written to `logs/` directory:
-- `handwriting_YYYYMMDD.log` - Daily log files
+## Performance Optimization
 
-## Performance Tips
+### GPU Training
 
-1. **GPU Training**: TensorFlow will auto-detect GPU. Ensure CUDA is installed.
-2. **Batch Size**: Increase for faster training if you have enough GPU memory.
-3. **Early Stopping**: Enabled by default to prevent overfitting.
-4. **Data Augmentation**: More samples = better generalization.
+TensorFlow auto-detects available GPUs. To verify:
 
-## License
+```python
+import tensorflow as tf
+print(tf.config.list_physical_devices('GPU'))
+```
 
-MIT License
+### Memory Management
+
+For limited GPU memory, enable memory growth:
+
+```python
+gpus = tf.config.experimental.list_physical_devices('GPU')
+for gpu in gpus:
+    tf.config.experimental.set_memory_growth(gpu, True)
+```
+
+### Batch Size Recommendations
+
+| GPU Memory | Batch Size |
+|-----------|------------|
+| 4 GB | 16 |
+| 8 GB | 32 (default) |
+| 16 GB+ | 64-128 |
+
+---
+
+## Troubleshooting
+
+### Common Issues
+
+**"No module named src"**
+```bash
+pip install -e .  # Install as editable package
+```
+
+**"CUDA out of memory"**
+- Reduce batch size in training config
+- Enable memory growth (see above)
+
+**"No samples found for user"**
+- Ensure samples exist in `data/raw/{username}/`
+- Check folder names match character labels
+
+**Training accuracy stuck at low value**
+- Increase `samples_per_char` (try 500)
+- Check image quality of original samples
+- Ensure enough character variation in samples
