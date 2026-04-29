@@ -307,47 +307,27 @@ def segment_characters(
 ) -> List[Tuple[np.ndarray, Tuple[int, int, int, int]]]:
     """
     Segment individual characters from a line of text.
-    
+
+    Thin wrapper around :func:`src.utils.extract_characters_from_line` that
+    keeps the inference-time default of a 2-pixel padding around each crop.
+
     Args:
         image: Input image (grayscale or color)
         min_width: Minimum character width
         min_height: Minimum character height
-        padding: Padding around each character
-        
+        padding: Padding around each character (default 2)
+
     Returns:
         List of (character_image, bounding_box) tuples
     """
-    # Convert to grayscale
-    if len(image.shape) == 3:
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    else:
-        gray = image.copy()
-    
-    # Threshold to binary
-    _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-    
-    # Find contours
-    contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    
-    # Extract character regions
-    characters = []
-    for contour in contours:
-        x, y, w, h = cv2.boundingRect(contour)
-        
-        if w >= min_width and h >= min_height:
-            # Add padding
-            x1 = max(0, x - padding)
-            y1 = max(0, y - padding)
-            x2 = min(image.shape[1], x + w + padding)
-            y2 = min(image.shape[0], y + h + padding)
-            
-            char_img = image[y1:y2, x1:x2]
-            characters.append((char_img, (x, y, w, h)))
-    
-    # Sort by x-coordinate (left to right)
-    characters.sort(key=lambda c: c[1][0])
-    
-    return characters
+    from .utils import extract_characters_from_line
+
+    return extract_characters_from_line(
+        image,
+        min_width=min_width,
+        min_height=min_height,
+        padding=padding,
+    )
 
 
 def recognize_text_line(

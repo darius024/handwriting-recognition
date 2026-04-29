@@ -49,16 +49,20 @@ def list_images(
 def extract_characters_from_line(
     line_image: np.ndarray,
     min_width: int = 5,
-    min_height: int = 10
+    min_height: int = 10,
+    padding: int = 0,
 ) -> List[Tuple[np.ndarray, Tuple[int, int, int, int]]]:
     """
     Extract individual character images from a line of text.
-    
+
     Args:
         line_image: Image containing a line of text
         min_width: Minimum character width
         min_height: Minimum character height
-        
+        padding: Optional pixel padding to add around each cropped character.
+            ``0`` (default) preserves the historic behaviour; the inference
+            pipeline uses ``2`` to give the classifier a small margin.
+
     Returns:
         List of (character_image, bounding_box) tuples
     """
@@ -67,25 +71,31 @@ def extract_characters_from_line(
         gray = cv2.cvtColor(line_image, cv2.COLOR_BGR2GRAY)
     else:
         gray = line_image.copy()
-    
+
     # Threshold to binary
     _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-    
+
     # Find contours
     contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    
+
+    image_height, image_width = line_image.shape[:2]
+
     # Extract character regions
     characters = []
     for contour in contours:
-        x, y, w, h = cv2.boundingRect(contour)
-        
-        if w >= min_width and h >= min_height:
-            char_img = line_image[y:y+h, x:x+w]
-            characters.append((char_img, (x, y, w, h)))
-    
+        x, y, width, height = cv2.boundingRect(contour)
+
+        if width >= min_width and height >= min_height:
+            x_start = max(0, x - padding) if padding else x
+            y_start = max(0, y - padding) if padding else y
+            x_end = min(image_width, x + width + padding) if padding else x + width
+            y_end = min(image_height, y + height + padding) if padding else y + height
+            char_img = line_image[y_start:y_end, x_start:x_end]
+            characters.append((char_img, (x, y, width, height)))
+
     # Sort by x-coordinate (left to right)
-    characters.sort(key=lambda c: c[1][0])
-    
+    characters.sort(key=lambda character_entry: character_entry[1][0])
+
     return characters
 
 
@@ -129,8 +139,8 @@ def extract_lines_from_page(
             lines.append((line_img, (x, y, w, h)))
     
     # Sort by y-coordinate (top to bottom)
-    lines.sort(key=lambda l: l[1][1])
-    
+    lines.sort(key=lambda line_entry: line_entry[1][1])
+
     return lines
 
 
