@@ -423,15 +423,15 @@ def compile_model(
     """
     # Create optimizer
     if optimizer.lower() == 'adam':
-        opt = tf.keras.optimizers.Adam(learning_rate=learning_rate)
+        optimizer_instance = tf.keras.optimizers.Adam(learning_rate=learning_rate)
     elif optimizer.lower() == 'sgd':
-        opt = tf.keras.optimizers.SGD(
+        optimizer_instance = tf.keras.optimizers.SGD(
             learning_rate=learning_rate, 
             momentum=0.9, 
             nesterov=True
         )
     elif optimizer.lower() == 'rmsprop':
-        opt = tf.keras.optimizers.RMSprop(learning_rate=learning_rate)
+        optimizer_instance = tf.keras.optimizers.RMSprop(learning_rate=learning_rate)
     else:
         raise ValueError(f"Unknown optimizer: {optimizer}")
     
@@ -442,7 +442,7 @@ def compile_model(
     
     # Compile
     model.compile(
-        optimizer=opt,
+        optimizer=optimizer_instance,
         loss=loss,
         metrics=[
             'accuracy',

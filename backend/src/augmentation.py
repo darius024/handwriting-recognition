@@ -158,12 +158,12 @@ def random_translation(
         Translated image
     """
     h, w = image.shape[:2]
-    tx = np.random.uniform(translate_range[0], translate_range[1]) * w
-    ty = np.random.uniform(translate_range[0], translate_range[1]) * h
+    translation_x = np.random.uniform(translate_range[0], translate_range[1]) * w
+    translation_y = np.random.uniform(translate_range[0], translate_range[1]) * h
     
     translation_matrix = np.array([
-        [1, 0, tx],
-        [0, 1, ty]
+        [1, 0, translation_x],
+        [0, 1, translation_y]
     ], dtype=np.float32)
     
     if len(image.shape) == 3:
@@ -320,8 +320,8 @@ def random_erosion(
     Returns:
         Eroded image (thinner strokes)
     """
-    k_size = random.randint(kernel_size_range[0], kernel_size_range[1])
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_size, k_size))
+    kernel_size = random.randint(kernel_size_range[0], kernel_size_range[1])
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel_size, kernel_size))
     
     eroded = cv2.erode(image, kernel, iterations=iterations)
     return eroded
@@ -345,8 +345,8 @@ def random_dilation(
     Returns:
         Dilated image (thicker strokes)
     """
-    k_size = random.randint(kernel_size_range[0], kernel_size_range[1])
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_size, k_size))
+    kernel_size = random.randint(kernel_size_range[0], kernel_size_range[1])
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel_size, kernel_size))
     
     dilated = cv2.dilate(image, kernel, iterations=iterations)
     return dilated
@@ -452,13 +452,15 @@ def random_blur(
     Returns:
         Blurred image
     """
-    k_size = random.randint(blur_range[0], blur_range[1])
-    k_size = k_size if k_size % 2 == 1 else k_size + 1  # Ensure odd
+    kernel_size = random.randint(blur_range[0], blur_range[1])
+    # Gaussian kernels must be odd-sized; round up when needed.
+    if kernel_size % 2 == 0:
+        kernel_size += 1
     
-    if k_size <= 1:
+    if kernel_size <= 1:
         return image
     
-    blurred = cv2.GaussianBlur(image, (k_size, k_size), 0)
+    blurred = cv2.GaussianBlur(image, (kernel_size, kernel_size), 0)
     return blurred
 
 

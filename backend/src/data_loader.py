@@ -193,8 +193,8 @@ class HandwritingDataset:
             tf.data.Dataset
         """
         # Create dataset from paths and labels
-        path_ds = tf.data.Dataset.from_tensor_slices(file_paths)
-        label_ds = tf.data.Dataset.from_tensor_slices(labels)
+        path_dataset = tf.data.Dataset.from_tensor_slices(file_paths)
+        label_dataset = tf.data.Dataset.from_tensor_slices(labels)
         
         # Load images
         def load_image(path):
@@ -207,16 +207,16 @@ class HandwritingDataset:
             image.set_shape(self.input_shape)
             return image
         
-        image_ds = path_ds.map(load_image, num_parallel_calls=AUTOTUNE)
+        image_dataset = path_dataset.map(load_image, num_parallel_calls=AUTOTUNE)
         
         # One-hot encode labels
         def encode_label(label):
             return tf.one_hot(label, self.num_classes)
         
-        label_ds = label_ds.map(encode_label, num_parallel_calls=AUTOTUNE)
+        label_dataset = label_dataset.map(encode_label, num_parallel_calls=AUTOTUNE)
         
         # Zip images and labels
-        dataset = tf.data.Dataset.zip((image_ds, label_ds))
+        dataset = tf.data.Dataset.zip((image_dataset, label_dataset))
         
         # Cache
         if cache:
@@ -348,8 +348,8 @@ def load_dataset_as_arrays(
     # Load all images
     images = []
     for path in paths:
-        img = dataset._load_and_preprocess_image(path)
-        images.append(img)
+        image = dataset._load_and_preprocess_image(path)
+        images.append(image)
     
     images = np.array(images)
     labels = np.array(labels)
