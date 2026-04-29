@@ -29,121 +29,21 @@ import shutil
 from tqdm import tqdm
 
 from .augmentation import HandwritingAugmenter, center_and_pad, ensure_grayscale
+from .labels import (
+    FOLDER_TO_LABEL,
+    LABEL_TO_CHAR,
+    get_display_char,
+    normalize_label,
+)
 
 
 # =============================================================================
 # CHARACTER LABEL MAPPING
 # =============================================================================
-
-# Standard character classes for handwriting recognition
-# Maps folder names to standardized labels
-# Folder names use readable format from CharacterInput.cs
-
-FOLDER_TO_LABEL = {
-    # Lowercase letters - direct mapping
-    'a': 'a', 'b': 'b', 'c': 'c', 'd': 'd', 'e': 'e', 'f': 'f', 'g': 'g',
-    'h': 'h', 'i': 'i', 'j': 'j', 'k': 'k', 'l': 'l', 'm': 'm', 'n': 'n',
-    'o': 'o', 'p': 'p', 'q': 'q', 'r': 'r', 's': 's', 't': 't', 'u': 'u',
-    'v': 'v', 'w': 'w', 'x': 'x', 'y': 'y', 'z': 'z',
-    
-    # Digits - direct mapping
-    '0': '0', '1': '1', '2': '2', '3': '3', '4': '4',
-    '5': '5', '6': '6', '7': '7', '8': '8', '9': '9',
-    
-    # Special characters - readable folder names
-    'exclamation': 'exclamation',
-    'quote': 'quote',
-    'hashtag': 'hashtag',
-    'dollar': 'dollar',
-    'at': 'at',
-    'percent': 'percent',
-    'asterisk': 'asterisk',
-    'slash': 'slash',
-    'plus': 'plus',
-    'dash': 'dash',
-    'period': 'period',
-    'colon': 'colon',
-    'semicolon': 'semicolon',
-    'question': 'question',
-    'less': 'less',
-    'greater': 'greater',
-    'equals': 'equals',
-    'caret': 'caret',
-    'lparen': 'lparen',
-    'rparen': 'rparen',
-    'lbracket': 'lbracket',
-    'rbracket': 'rbracket',
-    'lbrace': 'lbrace',
-    'rbrace': 'rbrace',
-    'underscore': 'underscore',
-    'backslash': 'backslash',
-    'ampersand': 'ampersand',
-    'comma': 'comma',
-    'apostrophe': 'apostrophe',
-}
-
-# Reverse mapping: label -> display character
-LABEL_TO_CHAR = {
-    'exclamation': '!',
-    'quote': '"',
-    'hashtag': '#',
-    'dollar': '$',
-    'at': '@',
-    'percent': '%',
-    'asterisk': '*',
-    'slash': '/',
-    'plus': '+',
-    'dash': '-',
-    'period': '.',
-    'colon': ':',
-    'semicolon': ';',
-    'question': '?',
-    'less': '<',
-    'greater': '>',
-    'equals': '=',
-    'caret': '^',
-    'lparen': '(',
-    'rparen': ')',
-    'lbracket': '[',
-    'rbracket': ']',
-    'lbrace': '{',
-    'rbrace': '}',
-    'underscore': '_',
-    'backslash': '\\',
-    'ampersand': '&',
-    'comma': ',',
-    'apostrophe': "'",
-}
-
-
-def normalize_label(folder_name: str) -> str:
-    """
-    Normalize a folder name to a standard label.
-    
-    Args:
-        folder_name: Original folder name
-        
-    Returns:
-        Standardized label string
-    """
-    # Check direct mapping
-    if folder_name in FOLDER_TO_LABEL:
-        return FOLDER_TO_LABEL[folder_name]
-    
-    # Check lowercase
-    lower = folder_name.lower()
-    if lower in FOLDER_TO_LABEL:
-        return FOLDER_TO_LABEL[lower]
-    
-    # Return as-is if no mapping found
-    return folder_name
-
-
-def get_display_char(label: str) -> str:
-    """Get the display character for a label."""
-    if label in LABEL_TO_CHAR:
-        return LABEL_TO_CHAR[label]
-    return label
+#
+# The canonical label codec lives in :mod:`src.labels`. The names re-exported
+# above (``FOLDER_TO_LABEL``, ``LABEL_TO_CHAR``, ``normalize_label``,
+# ``get_display_char``) preserve the public surface of this module.
 
 
 # =============================================================================

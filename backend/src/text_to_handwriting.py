@@ -16,50 +16,10 @@ import numpy as np
 
 from .config import BACKEND_ROOT, RAW_DATA_DIR
 from .dataset_generator import normalize_label
+from .labels import CHAR_TO_FOLDER
 
 
-# Character to folder name mapping
-# Maps typed characters to readable folder names used in the raw data directory
-# These names match the labels used by CharacterInput.cs in the frontend
-CHAR_TO_FOLDER = {
-    # Lowercase letters - direct mapping
-    **{chr(c): chr(c) for c in range(ord('a'), ord('z') + 1)},
-    
-    # Digits - direct mapping
-    **{str(d): str(d) for d in range(10)},
-    
-    # Special characters - readable folder names
-    '!': 'exclamation',
-    '"': 'quote',
-    "'": 'quote',
-    '#': 'hashtag',
-    '$': 'dollar',
-    '@': 'at',
-    '%': 'percent',
-    '*': 'asterisk',
-    '/': 'slash',
-    '\\': 'slash',
-    '+': 'plus',
-    '-': 'dash',
-    '.': 'period',
-    ',': 'period',  # Use period for comma if not available
-    ':': 'colon',
-    ';': 'semicolon',
-    '?': 'question',
-    '<': 'less',
-    '>': 'greater',
-    '=': 'equals',
-    '^': 'caret',
-    '(': 'lparen',
-    ')': 'rparen',
-    '[': 'lbracket',
-    ']': 'rbracket',
-    '{': 'lbrace',
-    '}': 'rbrace',
-    '_': 'underscore',
-}
-
-# Alias for backwards compatibility with tests
+# Backwards-compatible alias for tests that imported the legacy name.
 CHAR_TO_LABEL = CHAR_TO_FOLDER
 
 
