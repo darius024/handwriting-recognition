@@ -89,15 +89,7 @@ def create_callbacks(
             save_best_only=True,
             verbose=1
         ),
-        
-        # Save checkpoints every 10 epochs
-        ModelCheckpoint(
-            filepath=str(output_path / 'checkpoint_epoch_{epoch:03d}.keras'),
-            save_freq='epoch',
-            period=10,
-            verbose=0
-        ),
-        
+
         # Early stopping
         EarlyStopping(
             monitor='val_loss',
