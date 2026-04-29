@@ -17,13 +17,14 @@ Author: HandwritingML Contributors
 
 import os
 import io
+import re
 import json
 import base64
 import threading
 import traceback
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -59,6 +60,36 @@ training_status: Dict[str, Dict[str, Any]] = {}
 
 # Loaded recognizers cache
 recognizers: Dict[str, HandwritingRecognizer] = {}
+
+
+# =============================================================================
+# INPUT VALIDATION
+# =============================================================================
+
+# Usernames must be safe to use as filesystem path components on every OS we
+# target (macOS, Linux, Windows). The pattern is intentionally narrow: letters,
+# digits, spaces, dashes and underscores, between 1 and 64 characters.
+_USERNAME_PATTERN = re.compile(r'^[A-Za-z0-9 _-]{1,64}$')
+
+
+def validate_username(username: Optional[str]) -> Tuple[bool, Optional[str]]:
+    """
+    Validate a username for safety as a filesystem path component.
+
+    Returns ``(is_valid, error_message)``. ``error_message`` is ``None`` when
+    the username is acceptable.
+    """
+    if username is None or not isinstance(username, str):
+        return False, 'Username is required'
+    stripped = username.strip()
+    if not stripped:
+        return False, 'Username is required'
+    if not _USERNAME_PATTERN.fullmatch(stripped):
+        return False, (
+            'Username must be 1-64 characters and contain only letters, '
+            'digits, spaces, dashes and underscores'
+        )
+    return True, None
 
 
 # =============================================================================
@@ -152,10 +183,12 @@ def upload_samples():
             data = request.get_json()
             username = data.get('username')
             samples = data.get('samples', {})
-            
-            if not username:
-                return jsonify({'error': 'Username is required'}), 400
-            
+
+            is_valid, error = validate_username(username)
+            if not is_valid:
+                return jsonify({'error': error}), 400
+            username = username.strip()
+
             user_dir = get_user_raw_dir(username)
             saved_count = 0
             
@@ -186,9 +219,11 @@ def upload_samples():
         # Handle multipart form data
         else:
             username = request.form.get('username')
-            if not username:
-                return jsonify({'error': 'Username is required'}), 400
-            
+            is_valid, error = validate_username(username)
+            if not is_valid:
+                return jsonify({'error': error}), 400
+            username = username.strip()
+
             user_dir = get_user_raw_dir(username)
             saved_count = 0
             
@@ -222,6 +257,11 @@ def upload_samples():
 def get_user_samples(username: str):
     """Get list of samples for a user."""
     try:
+        is_valid, error = validate_username(username)
+        if not is_valid:
+            return jsonify({'error': error}), 400
+        username = username.strip()
+
         user_dir = get_user_raw_dir(username)
         
         if not user_dir.exists():
@@ -336,10 +376,12 @@ def start_training():
         username = data.get('username')
         samples_per_char = data.get('samples_per_char', 200)
         epochs = data.get('epochs', 50)
-        
-        if not username:
-            return jsonify({'error': 'Username is required'}), 400
-        
+
+        is_valid, error = validate_username(username)
+        if not is_valid:
+            return jsonify({'error': error}), 400
+        username = username.strip()
+
         # Check if user has samples
         user_dir = get_user_raw_dir(username)
         if not user_dir.exists():
@@ -375,6 +417,11 @@ def start_training():
 @app.route('/api/train/status/<username>', methods=['GET'])
 def get_training_status(username: str):
     """Get training status for a user."""
+    is_valid, error = validate_username(username)
+    if not is_valid:
+        return jsonify({'error': error}), 400
+    username = username.strip()
+
     if username not in training_status:
         # Check if model exists
         model_path = get_user_model_dir(username) / 'best_model.keras'
@@ -436,10 +483,12 @@ def predict_character():
             file_bytes = file.read()
             nparr = np.frombuffer(file_bytes, np.uint8)
             image = cv2.imdecode(nparr, cv2.IMREAD_UNCHANGED)
-        
-        if not username:
-            return jsonify({'error': 'Username is required'}), 400
-        
+
+        is_valid, error = validate_username(username)
+        if not is_valid:
+            return jsonify({'error': error}), 400
+        username = username.strip()
+
         # Get recognizer
         recognizer = get_recognizer(username)
         if recognizer is None:
@@ -494,10 +543,12 @@ def predict_text():
             file_bytes = file.read()
             nparr = np.frombuffer(file_bytes, np.uint8)
             image = cv2.imdecode(nparr, cv2.IMREAD_UNCHANGED)
-        
-        if not username:
-            return jsonify({'error': 'Username is required'}), 400
-        
+
+        is_valid, error = validate_username(username)
+        if not is_valid:
+            return jsonify({'error': error}), 400
+        username = username.strip()
+
         # Get recognizer
         recognizer = get_recognizer(username)
         if recognizer is None:
@@ -638,10 +689,12 @@ def generate_handwriting():
         data = request.get_json()
         username = data.get('username')
         text = data.get('text', '')
-        
-        if not username:
-            return jsonify({'error': 'Username is required'}), 400
-        
+
+        is_valid, error = validate_username(username)
+        if not is_valid:
+            return jsonify({'error': error}), 400
+        username = username.strip()
+
         if not text:
             return jsonify({'error': 'Text is required'}), 400
         
@@ -685,6 +738,11 @@ def generate_handwriting():
 def get_available_characters(username: str):
     """Get available characters for a user's handwriting."""
     try:
+        is_valid, error = validate_username(username)
+        if not is_valid:
+            return jsonify({'error': error}), 400
+        username = username.strip()
+
         generator = HandwritingGenerator(username=username)
         
         return jsonify({
