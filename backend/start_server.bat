@@ -19,7 +19,9 @@ echo Starting API server on http://localhost:5000
 echo Press Ctrl+C to stop.
 echo.
 
-cd src
-python api.py --port 5000
+REM src/ is a proper package now, so we invoke the launcher from the backend
+REM directory rather than cd-ing into src and running api.py directly (which
+REM would break the relative imports inside the package).
+python run_server.py --port 5000
 
 pause
