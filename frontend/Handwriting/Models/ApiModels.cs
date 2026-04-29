@@ -113,6 +113,15 @@ namespace Handwriting.Models
     }
 
     /// <summary>
+    /// Single entry in the top-K prediction list returned by the backend.
+    /// </summary>
+    public class PredictionCandidate
+    {
+        public string Label { get; set; }
+        public double Confidence { get; set; }
+    }
+
+    /// <summary>
     /// Single character prediction result.
     /// </summary>
     public class PredictionResult
@@ -121,6 +130,12 @@ namespace Handwriting.Models
         public string Prediction { get; set; }
         public double Confidence { get; set; }
         public string Error { get; set; }
+
+        /// <summary>
+        /// Top-5 candidates returned by the backend, ordered by confidence.
+        /// May be empty when the backend response did not include them.
+        /// </summary>
+        public List<PredictionCandidate> Top5 { get; set; } = new List<PredictionCandidate>();
 
         public static PredictionResult CreateError(string error)
         {
@@ -178,6 +193,12 @@ namespace Handwriting.Models
         public int Width { get; set; }
         public int Height { get; set; }
         public string Error { get; set; }
+
+        /// <summary>
+        /// Characters the backend was actually able to render. Useful for
+        /// surfacing "missing glyph" warnings to the user.
+        /// </summary>
+        public List<string> AvailableChars { get; set; } = new List<string>();
 
         public static GenerateResult CreateError(string error)
         {

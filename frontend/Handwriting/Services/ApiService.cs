@@ -198,7 +198,8 @@ namespace Handwriting.Services
                     {
                         Success = true,
                         Prediction = GetStringValue(result, "prediction", ""),
-                        Confidence = GetDoubleValue(result, "confidence", 0)
+                        Confidence = GetDoubleValue(result, "confidence", 0),
+                        Top5 = GetTopKList(result, "top_5")
                     };
                 }
                 else
@@ -308,7 +309,8 @@ namespace Handwriting.Services
                         Success = true,
                         ImageBase64 = GetStringValue(result, "image", ""),
                         Width = GetIntValue(result, "width", 0),
-                        Height = GetIntValue(result, "height", 0)
+                        Height = GetIntValue(result, "height", 0),
+                        AvailableChars = GetStringList(result, "available_chars")
                     };
                 }
                 else
@@ -472,6 +474,57 @@ namespace Handwriting.Services
                 if (bool.TryParse(value.ToString(), out bool parsed)) return parsed;
             }
             return defaultValue;
+        }
+
+        /// <summary>
+        /// Pull a list of strings out of a deserialized JSON object. Returns
+        /// an empty list (never null) when the key is absent or the value is
+        /// not an array.
+        /// </summary>
+        private static List<string> GetStringList(Dictionary<string, object> dict, string key)
+        {
+            var list = new List<string>();
+            if (dict == null || !dict.TryGetValue(key, out var value) || value == null)
+            {
+                return list;
+            }
+            if (value is object[] array)
+            {
+                foreach (var item in array)
+                {
+                    if (item != null) list.Add(item.ToString());
+                }
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Decode a top-K candidates list. The backend returns each entry as
+        /// ``{"label": str, "confidence": float}``.
+        /// </summary>
+        private static List<PredictionCandidate> GetTopKList(
+            Dictionary<string, object> dict, string key)
+        {
+            var list = new List<PredictionCandidate>();
+            if (dict == null || !dict.TryGetValue(key, out var value) || value == null)
+            {
+                return list;
+            }
+            if (value is object[] array)
+            {
+                foreach (var item in array)
+                {
+                    if (item is Dictionary<string, object> candidate)
+                    {
+                        list.Add(new PredictionCandidate
+                        {
+                            Label = GetStringValue(candidate, "label", ""),
+                            Confidence = GetDoubleValue(candidate, "confidence", 0.0)
+                        });
+                    }
+                }
+            }
+            return list;
         }
 
         private void ThrowIfDisposed()
