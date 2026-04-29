@@ -22,6 +22,7 @@ Author: HandwritingML Contributors
 
 import cv2
 import numpy as np
+from dataclasses import dataclass, field, asdict
 from scipy.ndimage import map_coordinates, gaussian_filter
 from typing import Tuple, List, Optional, Dict, Any
 import random
@@ -620,6 +621,42 @@ def binarize(
 # COMBINED AUGMENTATION PIPELINE
 # =============================================================================
 
+@dataclass
+class AugmentationConfig:
+    """Bundle of tunable parameters for :class:`HandwritingAugmenter`.
+
+    Grouping the parameters into a dataclass keeps call sites readable and
+    makes it trivial to serialise/deserialise an augmentation policy. The
+    defaults match the long-standing keyword defaults of
+    :class:`HandwritingAugmenter` so existing callers remain behaviour-
+    compatible.
+    """
+
+    target_size: Tuple[int, int] = (64, 64)
+    rotation_range: Tuple[float, float] = (-15.0, 15.0)
+    shear_range: Tuple[float, float] = (-0.2, 0.2)
+    scale_range: Tuple[float, float] = (0.85, 1.15)
+    translate_range: Tuple[float, float] = (-0.1, 0.1)
+    elastic_alpha: float = 25.0
+    elastic_sigma: float = 4.0
+    p_rotation: float = 0.7
+    p_shear: float = 0.5
+    p_scale: float = 0.5
+    p_translate: float = 0.4
+    p_elastic: float = 0.6
+    p_thickness: float = 0.4
+    p_noise: float = 0.3
+    p_blur: float = 0.2
+    p_brightness: float = 0.3
+    p_contrast: float = 0.3
+    p_invert: float = 0.0
+    background_color: int = 255
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Return a plain ``dict`` view of the config."""
+        return asdict(self)
+
+
 class HandwritingAugmenter:
     """
     Complete augmentation pipeline for handwriting images.
@@ -637,61 +674,105 @@ class HandwritingAugmenter:
     
     def __init__(
         self,
-        target_size: Tuple[int, int] = (64, 64),
-        rotation_range: Tuple[float, float] = (-15, 15),
-        shear_range: Tuple[float, float] = (-0.2, 0.2),
-        scale_range: Tuple[float, float] = (0.85, 1.15),
-        translate_range: Tuple[float, float] = (-0.1, 0.1),
-        elastic_alpha: float = 25,
-        elastic_sigma: float = 4,
-        p_rotation: float = 0.7,
-        p_shear: float = 0.5,
-        p_scale: float = 0.5,
-        p_translate: float = 0.4,
-        p_elastic: float = 0.6,
-        p_thickness: float = 0.4,
-        p_noise: float = 0.3,
-        p_blur: float = 0.2,
-        p_brightness: float = 0.3,
-        p_contrast: float = 0.3,
-        p_invert: float = 0.0,  # Usually 0 unless training for both
-        background_color: int = 255
+        config: Optional["AugmentationConfig"] = None,
+        *,
+        target_size: Optional[Tuple[int, int]] = None,
+        rotation_range: Optional[Tuple[float, float]] = None,
+        shear_range: Optional[Tuple[float, float]] = None,
+        scale_range: Optional[Tuple[float, float]] = None,
+        translate_range: Optional[Tuple[float, float]] = None,
+        elastic_alpha: Optional[float] = None,
+        elastic_sigma: Optional[float] = None,
+        p_rotation: Optional[float] = None,
+        p_shear: Optional[float] = None,
+        p_scale: Optional[float] = None,
+        p_translate: Optional[float] = None,
+        p_elastic: Optional[float] = None,
+        p_thickness: Optional[float] = None,
+        p_noise: Optional[float] = None,
+        p_blur: Optional[float] = None,
+        p_brightness: Optional[float] = None,
+        p_contrast: Optional[float] = None,
+        p_invert: Optional[float] = None,
+        background_color: Optional[int] = None,
     ):
-        """
-        Initialize the augmenter with configurable parameters.
-        
+        """Initialise the augmenter.
+
+        The augmenter accepts either a fully-formed
+        :class:`AugmentationConfig` (preferred) or any subset of the legacy
+        keyword arguments. When both are supplied, keyword arguments win
+        and override the corresponding fields on the config.
+
         Args:
-            target_size: Output image size (width, height)
-            rotation_range: Rotation angle range in degrees
-            shear_range: Shearing factor range
-            scale_range: Scaling factor range
-            translate_range: Translation range as fraction of image size
-            elastic_alpha: Elastic deformation intensity
-            elastic_sigma: Elastic deformation smoothness
-            p_*: Probability of applying each augmentation (0-1)
-            background_color: Background fill color (255=white, 0=black)
+            config: Optional :class:`AugmentationConfig` instance. When
+                ``None`` (the default), a fresh config with default values
+                is created and then patched with whichever keyword
+                arguments were supplied.
+            target_size: Output image size (width, height).
+            rotation_range: Rotation angle range in degrees.
+            shear_range: Shearing factor range.
+            scale_range: Scaling factor range.
+            translate_range: Translation range as fraction of image size.
+            elastic_alpha: Elastic deformation intensity.
+            elastic_sigma: Elastic deformation smoothness.
+            p_rotation, p_shear, p_scale, p_translate, p_elastic,
+            p_thickness, p_noise, p_blur, p_brightness, p_contrast,
+            p_invert: Probability of applying each augmentation (0-1).
+            background_color: Background fill color (255=white, 0=black).
         """
-        self.target_size = target_size
-        self.rotation_range = rotation_range
-        self.shear_range = shear_range
-        self.scale_range = scale_range
-        self.translate_range = translate_range
-        self.elastic_alpha = elastic_alpha
-        self.elastic_sigma = elastic_sigma
-        self.background_color = background_color
-        
-        # Augmentation probabilities
-        self.p_rotation = p_rotation
-        self.p_shear = p_shear
-        self.p_scale = p_scale
-        self.p_translate = p_translate
-        self.p_elastic = p_elastic
-        self.p_thickness = p_thickness
-        self.p_noise = p_noise
-        self.p_blur = p_blur
-        self.p_brightness = p_brightness
-        self.p_contrast = p_contrast
-        self.p_invert = p_invert
+        effective_config = config if config is not None else AugmentationConfig()
+        # Apply any keyword overrides on top of the config so the legacy
+        # kwargs API keeps working exactly as before.
+        overrides = {
+            'target_size': target_size,
+            'rotation_range': rotation_range,
+            'shear_range': shear_range,
+            'scale_range': scale_range,
+            'translate_range': translate_range,
+            'elastic_alpha': elastic_alpha,
+            'elastic_sigma': elastic_sigma,
+            'p_rotation': p_rotation,
+            'p_shear': p_shear,
+            'p_scale': p_scale,
+            'p_translate': p_translate,
+            'p_elastic': p_elastic,
+            'p_thickness': p_thickness,
+            'p_noise': p_noise,
+            'p_blur': p_blur,
+            'p_brightness': p_brightness,
+            'p_contrast': p_contrast,
+            'p_invert': p_invert,
+            'background_color': background_color,
+        }
+        for name, value in overrides.items():
+            if value is not None:
+                setattr(effective_config, name, value)
+
+        self.config = effective_config
+
+        # Mirror config fields onto the instance so the rest of the class
+        # (and any external code that read ``augmenter.p_rotation`` etc.)
+        # keeps working unchanged.
+        self.target_size = effective_config.target_size
+        self.rotation_range = effective_config.rotation_range
+        self.shear_range = effective_config.shear_range
+        self.scale_range = effective_config.scale_range
+        self.translate_range = effective_config.translate_range
+        self.elastic_alpha = effective_config.elastic_alpha
+        self.elastic_sigma = effective_config.elastic_sigma
+        self.background_color = effective_config.background_color
+
+        self.p_rotation = effective_config.p_rotation
+        self.p_shear = effective_config.p_shear
+        self.p_scale = effective_config.p_scale
+        self.p_translate = effective_config.p_translate
+        self.p_elastic = effective_config.p_elastic
+        self.p_thickness = effective_config.p_thickness
+        self.p_noise = effective_config.p_noise
+        self.p_blur = effective_config.p_blur
+        self.p_brightness = effective_config.p_brightness
+        self.p_contrast = effective_config.p_contrast
+        self.p_invert = effective_config.p_invert
     
     def augment(self, image: np.ndarray) -> np.ndarray:
         """
