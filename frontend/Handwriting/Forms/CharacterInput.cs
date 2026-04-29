@@ -176,6 +176,12 @@ namespace Handwriting
                 graphics.Clear(Color.White);
                 graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 _graphicsList.Add(graphics);
+
+                // The Designer only wires MouseDown/Up/Move/Enter; we attach
+                // MouseLeave here so that releasing the mouse outside a box
+                // cannot cause a phantom stroke when the cursor enters the
+                // next one.
+                _pictureBoxList[i].MouseLeave += PictureBoxes_MouseLeave;
             }
         }
 
@@ -196,21 +202,25 @@ namespace Handwriting
 
         #region Drawing Event Handlers
 
-        private void PictureBox_MouseMove(object sender, MouseEventArgs e)
+        // The Designer wires every picture box to ``PictureBoxes_Mouse*``.
+        // The names below must therefore stay in sync with the Designer or
+        // the form will not compile.
+        private void PictureBoxes_MouseMove(object sender, MouseEventArgs e)
         {
             if (!_isDrawing) return;
 
-            using (var graphics = Graphics.FromImage(_bitmapList[_currentCharacterIndex]))
-            {
-                graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                graphics.DrawLine(_drawingPen, new Point(_cursorX, _cursorY), new Point(e.X, e.Y));
-                _cursorX = e.X;
-                _cursorY = e.Y;
-            }
+            // The drawing surface is the ``Graphics`` we cached in
+            // ``InitializeBitmaps``. Allocating a new ``Graphics`` per move
+            // event would leak GDI handles under fast strokes and skip the
+            // anti-alias state that was configured once at startup.
+            var graphics = _graphicsList[_currentCharacterIndex];
+            graphics.DrawLine(_drawingPen, new Point(_cursorX, _cursorY), new Point(e.X, e.Y));
+            _cursorX = e.X;
+            _cursorY = e.Y;
             _pictureBoxList[_currentCharacterIndex].Refresh();
         }
 
-        private void PictureBox_MouseDown(object sender, MouseEventArgs e)
+        private void PictureBoxes_MouseDown(object sender, MouseEventArgs e)
         {
             if (_isErasing)
             {
@@ -225,14 +235,24 @@ namespace Handwriting
             _cursorY = e.Y;
         }
 
-        private void PictureBox_MouseUp(object sender, MouseEventArgs e)
+        private void PictureBoxes_MouseUp(object sender, MouseEventArgs e)
         {
             _isDrawing = false;
         }
 
-        private void PictureBox_MouseEnter(object sender, EventArgs e)
+        private void PictureBoxes_MouseEnter(object sender, EventArgs e)
         {
             _currentCharacterIndex = _pictureBoxList.IndexOf(sender as PictureBox);
+        }
+
+        private void PictureBoxes_MouseLeave(object sender, EventArgs e)
+        {
+            // If the user releases the mouse outside the picture box we
+            // would otherwise still be in drawing mode the next time they
+            // enter another box, drawing a phantom line from the previous
+            // cursor position into the new glyph. Reset on leave to make
+            // the gesture self-contained per picture box.
+            _isDrawing = false;
         }
 
         #endregion
