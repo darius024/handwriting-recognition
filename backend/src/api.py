@@ -31,10 +31,11 @@ from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
 
 # Import our modules
-from dataset_generator import DatasetGenerator, normalize_label
-from train import train as train_model
-from inference import HandwritingRecognizer, segment_characters
-from config import BACKEND_ROOT, RAW_DATA_DIR, PROCESSED_DATA_DIR, MODELS_DIR
+from .dataset_generator import DatasetGenerator, normalize_label
+from .train import train as train_model
+from .inference import HandwritingRecognizer, segment_characters
+from .text_to_handwriting import HandwritingGenerator
+from .config import BACKEND_ROOT, RAW_DATA_DIR, PROCESSED_DATA_DIR, MODELS_DIR
 
 
 # =============================================================================
@@ -634,8 +635,6 @@ def generate_handwriting():
     }
     """
     try:
-        from text_to_handwriting import HandwritingGenerator
-        
         data = request.get_json()
         username = data.get('username')
         text = data.get('text', '')
@@ -686,8 +685,6 @@ def generate_handwriting():
 def get_available_characters(username: str):
     """Get available characters for a user's handwriting."""
     try:
-        from text_to_handwriting import HandwritingGenerator
-        
         generator = HandwritingGenerator(username=username)
         
         return jsonify({

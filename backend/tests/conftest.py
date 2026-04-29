@@ -4,8 +4,6 @@ Pytest Configuration and Fixtures
 Shared fixtures for all tests.
 """
 
-import os
-import sys
 import tempfile
 import shutil
 from pathlib import Path
@@ -15,8 +13,8 @@ import pytest
 import numpy as np
 import cv2
 
-# Add src to path
-sys.path.insert(0, str(Path(__file__).parent.parent))
+# pytest discovers the backend/ directory as rootdir via pytest.ini, which
+# puts it on sys.path automatically -- no manual path manipulation needed.
 
 
 # =============================================================================

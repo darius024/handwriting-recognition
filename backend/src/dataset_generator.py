@@ -28,7 +28,7 @@ from collections import defaultdict
 import shutil
 from tqdm import tqdm
 
-from augmentation import HandwritingAugmenter, center_and_pad, ensure_grayscale
+from .augmentation import HandwritingAugmenter, center_and_pad, ensure_grayscale
 
 
 # =============================================================================

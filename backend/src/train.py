@@ -32,8 +32,8 @@ from tensorflow.keras.callbacks import (
     CSVLogger
 )
 
-from model import create_model, compile_model, AVAILABLE_MODELS
-from data_loader import HandwritingDataset, verify_dataset
+from .model import create_model, compile_model, AVAILABLE_MODELS
+from .data_loader import HandwritingDataset, verify_dataset
 
 
 # =============================================================================

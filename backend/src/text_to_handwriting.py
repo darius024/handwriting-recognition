@@ -14,8 +14,8 @@ from typing import List, Optional, Tuple, Dict
 import cv2
 import numpy as np
 
-from config import BACKEND_ROOT, RAW_DATA_DIR
-from dataset_generator import normalize_label
+from .config import BACKEND_ROOT, RAW_DATA_DIR
+from .dataset_generator import normalize_label
 
 
 # Character to folder name mapping
