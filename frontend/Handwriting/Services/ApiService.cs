@@ -15,8 +15,15 @@ namespace Handwriting.Services
 {
     /// <summary>
     /// Service for communicating with the Python ML backend API.
-    /// Implements IDisposable for proper HttpClient cleanup.
-    /// Thread-safe singleton access via Instance property.
+    ///
+    /// Lifetime: this class is consumed as a process-wide singleton via
+    /// <see cref="Instance"/>. <see cref="IDisposable"/> is implemented so
+    /// the underlying <see cref="HttpClient"/> can be released
+    /// deterministically in tests and on application shutdown, but in the
+    /// regular application lifecycle the OS reclaims the socket pool when
+    /// the process exits and <see cref="Dispose"/> does not need to be
+    /// called explicitly.
+    /// Thread-safe singleton access via <see cref="Instance"/>.
     /// </summary>
     public sealed class ApiService : IDisposable
     {
