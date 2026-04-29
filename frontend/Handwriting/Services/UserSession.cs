@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace Handwriting.Services
@@ -14,6 +16,23 @@ namespace Handwriting.Services
 
         private static string _currentUsername;
         private static bool _isLoggedIn;
+
+        #endregion
+
+        #region Events
+
+        /// <summary>
+        /// Raised when a user logs in. The argument is the freshly logged-in
+        /// username.
+        /// </summary>
+        public static event EventHandler<string> LoggedIn;
+
+        /// <summary>
+        /// Raised when the current user logs out. The argument is the
+        /// username that was logged in just before the logout, or ``null``
+        /// when no user was logged in.
+        /// </summary>
+        public static event EventHandler<string> LoggedOut;
 
         #endregion
 
@@ -76,6 +95,7 @@ namespace Handwriting.Services
             // Ensure the user's local directory exists
             EnsureUserDirectoryExists();
 
+            LoggedIn?.Invoke(null, _currentUsername);
             return true;
         }
 
@@ -84,8 +104,10 @@ namespace Handwriting.Services
         /// </summary>
         public static void Logout()
         {
+            string previous = _currentUsername;
             _currentUsername = null;
             _isLoggedIn = false;
+            LoggedOut?.Invoke(null, previous);
         }
 
         /// <summary>
@@ -115,27 +137,25 @@ namespace Handwriting.Services
         }
 
         /// <summary>
-        /// Gets all existing local profiles (directories with samples).
+        /// Gets all existing local profiles (directories with samples),
+        /// sorted alphabetically. Returned as a read-only list so callers
+        /// cannot accidentally mutate the snapshot.
         /// </summary>
-        /// <returns>Array of profile names</returns>
-        public static string[] GetLocalProfiles()
+        public static IReadOnlyList<string> GetLocalProfiles()
         {
             string samplesRoot = Path.Combine(Application.StartupPath, "Samples");
-            
+
             if (!Directory.Exists(samplesRoot))
             {
-                return new string[0];
+                return Array.Empty<string>();
             }
 
-            var directories = Directory.GetDirectories(samplesRoot);
-            var profiles = new string[directories.Length];
-            
-            for (int i = 0; i < directories.Length; i++)
-            {
-                profiles[i] = Path.GetFileName(directories[i]);
-            }
-
-            return profiles;
+            return Directory
+                .GetDirectories(samplesRoot)
+                .Select(Path.GetFileName)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList()
+                .AsReadOnly();
         }
 
         #endregion
