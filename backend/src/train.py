@@ -461,8 +461,40 @@ def main():
         default=42,
         help='Random seed'
     )
-    
+    parser.add_argument(
+        '--config',
+        type=str,
+        default=None,
+        help='Optional YAML configuration file. Values override the argparse '
+             'defaults but explicit command-line flags still win.'
+    )
+
     args = parser.parse_args()
+
+    # Layer in YAML config (if provided) before running. Explicit CLI flags
+    # have already been applied to ``args`` so we only overwrite values that
+    # are still at their argparse default.
+    if args.config:
+        from .config import load_config
+
+        loaded = load_config(args.config)
+        cli_defaults = {
+            action.dest: action.default
+            for action in parser._actions
+        }
+
+        def apply(name: str, value) -> None:
+            if getattr(args, name) == cli_defaults.get(name):
+                setattr(args, name, value)
+
+        apply('epochs', loaded.training.epochs)
+        apply('batch_size', loaded.training.batch_size)
+        apply('learning_rate', loaded.training.learning_rate)
+        apply('optimizer', loaded.training.optimizer)
+        apply('dropout', loaded.training.model.dropout_rate)
+        apply('patience', loaded.training.patience_early_stop)
+        apply('seed', loaded.training.random_seed)
+        apply('model', loaded.training.model.architecture)
     
     # Run training
     train(
