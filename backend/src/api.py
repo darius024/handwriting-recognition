@@ -376,6 +376,43 @@ def get_user_samples(username: str):
 # API ENDPOINTS - TRAINING
 # =============================================================================
 
+def _make_training_progress_callback(username: str, total_epochs: int):
+    """Build a Keras callback that streams per-epoch progress into the
+    shared ``training_status`` table.
+
+    Importing TensorFlow at module load time would slow startup of the
+    server's non-training endpoints, so the callback class is defined
+    lazily here.
+    """
+    import tensorflow as tf  # local import keeps cold-start cheap
+
+    class _TrainingProgressCallback(tf.keras.callbacks.Callback):
+        def on_epoch_end(self, epoch, logs=None):
+            logs = logs or {}
+            # Dataset generation already pushed progress to 30. Reserve 5%
+            # at the tail for the post-training evaluation/save steps.
+            completed = epoch + 1
+            denominator = max(total_epochs, 1)
+            progress = 30 + int(65 * min(completed, denominator) / denominator)
+            _update_training_status(username, {
+                'status': 'training',
+                'progress': progress,
+                'message': (
+                    f'Epoch {completed}/{total_epochs} \u2014 '
+                    f'val_acc={logs.get("val_accuracy", 0.0):.4f} '
+                    f'val_loss={logs.get("val_loss", 0.0):.4f}'
+                ),
+                'epoch': completed,
+                'total_epochs': total_epochs,
+                'metrics': {
+                    key: float(value)
+                    for key, value in logs.items()
+                },
+            })
+
+    return _TrainingProgressCallback()
+
+
 def run_training_pipeline(username: str, samples_per_char: int = 200, epochs: int = 50):
     """Background training pipeline."""
     try:
@@ -413,6 +450,14 @@ def run_training_pipeline(username: str, samples_per_char: int = 200, epochs: in
         # Step 2: Train model
         model_dir = get_user_model_dir(username)
 
+        # Per-epoch progress reporter. The dataset-generation step occupies
+        # the first 30% of the progress bar; the remaining 70% is split
+        # evenly across the configured epochs.
+        progress_callback = _make_training_progress_callback(
+            username=username,
+            total_epochs=epochs,
+        )
+
         results = train_model(
             dataset_dir=str(output_dir),
             output_dir=str(model_dir),
@@ -420,6 +465,7 @@ def run_training_pipeline(username: str, samples_per_char: int = 200, epochs: in
             epochs=epochs,
             batch_size=32,
             learning_rate=1e-3,
+            extra_callbacks=[progress_callback],
         )
 
         # Drop any previously cached recognizer; the next prediction will

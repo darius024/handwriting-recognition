@@ -20,7 +20,7 @@ import json
 import argparse
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Any, Optional, Tuple
+from typing import Dict, Any, List, Optional, Tuple
 
 import numpy as np
 import tensorflow as tf
@@ -143,7 +143,8 @@ def train(
     patience_early_stop: int = 15,
     patience_reduce_lr: int = 5,
     grayscale: bool = True,
-    seed: int = 42
+    seed: int = 42,
+    extra_callbacks: Optional[List[tf.keras.callbacks.Callback]] = None,
 ) -> Dict[str, Any]:
     """
     Train the handwriting recognition model.
@@ -255,6 +256,8 @@ def train(
         patience_early_stop=patience_early_stop,
         patience_reduce_lr=patience_reduce_lr
     )
+    if extra_callbacks:
+        callbacks = list(callbacks) + list(extra_callbacks)
     
     print(f"      Optimizer: {optimizer}")
     print(f"      Learning rate: {learning_rate}")
