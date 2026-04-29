@@ -21,6 +21,7 @@ import re
 import json
 import base64
 import binascii
+import shutil
 import threading
 import traceback
 from datetime import datetime
@@ -215,6 +216,21 @@ def save_image(image: np.ndarray, path: Path):
     cv2.imwrite(str(path), image)
 
 
+def _clear_user_sample_folders(user_dir: Path) -> None:
+    """Remove every per-character subfolder under ``user_dir``.
+
+    Used when ``/api/samples/upload`` is called with ``replace_existing``
+    so a stale glyph from a previous recording cannot leak into the next
+    training run. Files at the root of ``user_dir`` (if any) are left
+    untouched.
+    """
+    if not user_dir.exists():
+        return
+    for entry in user_dir.iterdir():
+        if entry.is_dir():
+            shutil.rmtree(entry, ignore_errors=True)
+
+
 def get_recognizer(username: str) -> Optional[HandwritingRecognizer]:
     """Get or load a recognizer for a user.
 
@@ -253,7 +269,7 @@ def get_recognizer(username: str) -> Optional[HandwritingRecognizer]:
 def upload_samples():
     """
     Upload handwriting samples for a user.
-    
+
     Request JSON:
     {
         "username": "JohnDoe",
@@ -261,9 +277,16 @@ def upload_samples():
             "a": "base64_image_data",
             "b": "base64_image_data",
             ...
-        }
+        },
+        "replace_existing": false   // optional, defaults to false
     }
-    
+
+    When ``replace_existing`` is ``true`` every previously uploaded character
+    folder for the user is cleared before the new samples are written. This
+    is the safe option when re-recording an entire alphabet because it
+    prevents the trainer from picking up a stale glyph that was deleted in
+    the new batch.
+
     OR multipart/form-data with files.
     """
     try:
@@ -272,6 +295,7 @@ def upload_samples():
             data = request.get_json()
             username = data.get('username')
             samples = data.get('samples', {})
+            replace_existing = bool(data.get('replace_existing', False))
 
             is_valid, error = validate_username(username)
             if not is_valid:
@@ -279,6 +303,8 @@ def upload_samples():
             username = username.strip()
 
             user_dir = get_user_raw_dir(username)
+            if replace_existing:
+                _clear_user_sample_folders(user_dir)
             saved_count = 0
             
             for char_label, image_data in samples.items():
