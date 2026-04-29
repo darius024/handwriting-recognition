@@ -16,6 +16,7 @@ backend/
 │   ├── dataset_generator.py   # Synthetic dataset creation from samples
 │   ├── data_loader.py         # Dataset loading and preprocessing
 │   ├── config.py              # Configuration management
+│   ├── labels.py              # Canonical character ↔ folder/label codec
 │   ├── utils.py               # Utility functions
 │   └── logging_config.py      # Logging setup
 ├── data/
@@ -80,8 +81,20 @@ python run_server.py
 ### With Options
 
 ```bash
-python run_server.py --host 0.0.0.0 --port 5000 --debug
+python run_server.py --host 127.0.0.1 --port 5000 --debug
 ```
+
+The server now binds to `127.0.0.1` (loopback) by default. Pass an
+explicit `--host 0.0.0.0` only when you understand the consequences of
+exposing the API on every interface.
+
+### Security-Relevant Environment Variables
+
+| Variable                       | Default                                                     | Purpose                                                                                       |
+| ------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `HANDWRITING_CORS_ORIGINS`     | comma-separated list of localhost variants                  | Allow-list of origins permitted by CORS. Set to `*` to disable the allow-list (not advised).  |
+| `HANDWRITING_MAX_IMAGE_BYTES`  | `10485760` (10 MiB)                                         | Hard cap on the size of an inbound base64-decoded image. Oversized payloads return HTTP 400.  |
+
 
 ### Using Convenience Scripts
 
