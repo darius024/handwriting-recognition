@@ -86,15 +86,18 @@ HandwritingML/
 │   │   ├── dataset_generator.py   # Synthetic dataset creation
 │   │   ├── text_to_handwriting.py # Handwriting image generation
 │   │   ├── data_loader.py         # Dataset loading utilities
+│   │   ├── labels.py              # Canonical character ↔ folder/label codec
+│   │   ├── logging_config.py      # Logging setup
+│   │   ├── utils.py               # Shared helpers (segmentation, IO)
 │   │   └── config.py              # Configuration management
 │   ├── data/
 │   │   ├── raw/                   # Original user samples (1 per character)
-│   │   ├── processed/             # Augmented training datasets
-│   │   └── splits/                # Train/validation/test splits
+│   │   └── processed/             # Augmented training datasets
 │   ├── models/                    # Trained model checkpoints
 │   │   └── {username}_model/
-│   │       ├── best_model.keras   # Trained CNN model
+│   │       ├── best_model.keras   # Best checkpoint by val_accuracy
 │   │       └── labels.json        # Character label mappings
+│   ├── pyproject.toml             # PEP 621 packaging metadata
 │   └── requirements.txt
 │
 └── frontend/                       # C# Windows Forms Application
@@ -135,9 +138,10 @@ HandwritingML/
 │         │                                                                    │
 │         ▼                                                                    │
 │  ┌─────────────┐                                                            │
-│  │ CNN TRAINING│  3-layer CNN with dropout and batch normalization          │
-│  │             │  Early stopping, LR reduction, checkpointing               │
-│  └──────┬──────┘  Output: models/{username}_model/best_model.keras          │
+│  │ CNN TRAINING│  6-conv handwriting net (3 conv blocks × 2 layers) with     │
+│  │             │  batch norm and dropout. Early stopping, LR reduction,      │
+│  └──────┬──────┘  best-checkpoint saving. Output:                            │
+│         │         models/{username}_model/best_model.keras                   │
 │         │                                                                    │
 │         ▼                                                                    │
 │  ┌─────────────────────────────────────────────────────────────────┐        │
@@ -243,16 +247,23 @@ The backend exposes a REST API for all operations:
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/api/samples/upload` | Upload handwriting samples (base64 images) |
+| `POST` | `/api/samples/upload` | Upload handwriting samples (base64 images). Optional `replace_existing: true` wipes prior glyph folders before writing. |
+| `GET`  | `/api/samples/{username}` | Per-character sample counts for a user. |
 | `POST` | `/api/train` | Start model training for a user |
-| `GET` | `/api/train/status/{username}` | Check training progress |
-| `POST` | `/api/predict` | Recognize a single character |
+| `GET` | `/api/train/status/{username}` | Check training progress (now includes per-epoch `metrics`, `epoch`, `total_epochs`) |
+| `POST` | `/api/predict` | Recognize a single character (returns `prediction`, `confidence`, `top_5`) |
 | `POST` | `/api/predict/text` | Recognize text from a multi-character image |
-| `POST` | `/api/generate` | Generate handwriting image from text |
+| `POST` | `/api/generate` | Generate handwriting image from text (returns `available_chars`) |
 | `GET` | `/api/generate/available/{username}` | List available characters for a user |
 | `GET` | `/api/users` | List all user profiles |
 | `GET` | `/api/models` | List trained models |
 | `GET` | `/api/health` | Server health check |
+
+> The server binds to `127.0.0.1` by default. Use `python run_server.py --host 0.0.0.0`
+> only when you intentionally want to expose the API on every interface. CORS
+> origins and the per-request image-decode cap are tunable via the
+> `HANDWRITING_CORS_ORIGINS` and `HANDWRITING_MAX_IMAGE_BYTES` env vars
+> (see [backend/README.md](backend/README.md)).
 
 ### Example: Generate Handwriting via API
 
@@ -291,8 +302,8 @@ Three CNN architectures are available, selectable via configuration:
 - Best for: Quick testing, limited hardware
 
 ### HandwritingNet (Default, Recommended)
-- 3 convolutional layers (32, 64, 128 filters)
-- Batch normalization after each conv layer
+- 6 convolutional layers organised as 3 blocks (32-32, 64-64, 128-128 filters)
+- Batch normalization after each conv layer, MaxPool between blocks
 - 2 fully connected layers (256, 128 units)
 - Dropout (40%) for regularization
 - Best for: Production use, good accuracy/speed balance

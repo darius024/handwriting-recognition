@@ -37,9 +37,9 @@ backend/
 │   └── training_config.yaml   # Default training configuration
 ├── tests/                     # Pytest test suite
 ├── logs/                      # Application logs
+├── pyproject.toml             # PEP 621 packaging metadata
 ├── requirements.txt
 ├── run_server.py              # API server launcher
-├── setup.py                   # Package setup for pip install
 ├── start_server.sh            # Unix start script
 └── start_server.bat           # Windows start script
 ```
@@ -58,7 +58,7 @@ source venv/bin/activate      # Linux/macOS
 # Install dependencies
 pip install -r requirements.txt
 
-# Or install as editable package (for development)
+# Or install as an editable package (for development) using pyproject.toml
 pip install -e .
 ```
 
@@ -292,20 +292,20 @@ Response:
 
 | Architecture | Layers | Parameters | Training Time | Accuracy | Best For |
 |-------------|--------|------------|---------------|----------|----------|
-| `simple` | 3 conv | ~50K | ~5 min | ~92% | Quick testing |
-| `handwriting` | 5 conv | ~200K | ~15 min | ~96% | **Recommended** |
-| `residual` | 8 conv (skip) | ~500K | ~30 min | ~98% | Maximum accuracy |
+| `simple` | 2 conv | ~50K | ~5 min | ~92% | Quick testing |
+| `handwriting` | 6 conv (3 blocks of 2) | ~200K | ~15 min | ~96% | **Recommended** |
+| `residual` | residual blocks | ~500K | ~30 min | ~98% | Maximum accuracy |
 
 ### HandwritingNet Architecture (Default)
 
 ```
 Input (64x64x1)
     ↓
-Conv2D(32, 3x3) → BatchNorm → ReLU → MaxPool(2x2)
+Conv2D(32) → BN → ReLU → Conv2D(32) → BN → ReLU → MaxPool(2x2)
     ↓
-Conv2D(64, 3x3) → BatchNorm → ReLU → MaxPool(2x2)
+Conv2D(64) → BN → ReLU → Conv2D(64) → BN → ReLU → MaxPool(2x2)
     ↓
-Conv2D(128, 3x3) → BatchNorm → ReLU → MaxPool(2x2)
+Conv2D(128) → BN → ReLU → Conv2D(128) → BN → ReLU → MaxPool(2x2)
     ↓
 Flatten → Dense(256) → Dropout(0.4) → ReLU
     ↓

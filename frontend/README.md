@@ -141,8 +141,12 @@ if (UserSession.IsLoggedIn)
     string samplesDir = UserSession.UserSamplesDirectory;
 }
 
-// Get local profiles
-string[] profiles = UserSession.GetLocalProfiles();
+// Get local profiles (sorted, immutable snapshot)
+IReadOnlyList<string> profiles = UserSession.GetLocalProfiles();
+
+// Subscribe to login/logout events
+UserSession.LoggedIn  += (_, name) => Console.WriteLine($"Logged in:  {name}");
+UserSession.LoggedOut += (_, name) => Console.WriteLine($"Logged out: {name}");
 
 // Logout
 UserSession.Logout();
