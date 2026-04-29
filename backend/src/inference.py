@@ -21,6 +21,8 @@ import tensorflow as tf
 from pathlib import Path
 from typing import List, Tuple, Optional, Union, Dict, Any
 
+from .augmentation import center_and_pad
+
 
 # =============================================================================
 # HANDWRITING RECOGNIZER CLASS
@@ -131,9 +133,12 @@ class HandwritingRecognizer:
             elif image.shape[2] == 4:
                 image = cv2.cvtColor(image, cv2.COLOR_BGRA2RGB)
         
-        # Resize to expected size
+        # Resize to expected size, preserving aspect ratio with the same
+        # center-and-pad transform applied during dataset generation. Plain
+        # ``cv2.resize`` would distort tall/narrow characters relative to the
+        # training distribution and silently degrade accuracy.
         if image.shape[:2] != self.image_size:
-            image = cv2.resize(image, self.image_size, interpolation=cv2.INTER_AREA)
+            image = center_and_pad(image, self.image_size, background_color=255)
         
         # Add channel dimension for grayscale
         if self.grayscale and len(image.shape) == 2:
