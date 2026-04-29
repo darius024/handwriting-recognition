@@ -162,17 +162,21 @@ namespace Handwriting
 
                 if (result.Success && !string.IsNullOrEmpty(result.ImageBase64))
                 {
-                    // Decode base64 image
+                    // Decode base64 image. ``Bitmap`` keeps a reference to the
+                    // backing stream for the lifetime of the bitmap, so we
+                    // must clone the decoded bitmap before disposing the
+                    // stream — otherwise random GDI+ errors appear later
+                    // when the bitmap is drawn or saved.
                     byte[] imageBytes = Convert.FromBase64String(result.ImageBase64);
+                    Bitmap copy;
                     using (var ms = new MemoryStream(imageBytes))
+                    using (var loaded = new Bitmap(ms))
                     {
-                        // Dispose old image
-                        _generatedImage?.Dispose();
-                        
-                        // Load new image
-                        _generatedImage = new Bitmap(ms);
-                        pictureBoxOutput.Image = _generatedImage;
+                        copy = new Bitmap(loaded);
                     }
+                    _generatedImage?.Dispose();
+                    _generatedImage = copy;
+                    pictureBoxOutput.Image = _generatedImage;
 
                     // Update UI
                     buttonSave.Enabled = true;

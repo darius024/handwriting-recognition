@@ -141,11 +141,17 @@ namespace Handwriting
                 if (openFileDialog.ShowDialog() == DialogResult.OK)
                 {
                     textBoxFilePath.Text = openFileDialog.FileName;
-                    
+
                     // Dispose previous image
                     _uploadedImage?.Dispose();
-                    
-                    _uploadedImage = new Bitmap(openFileDialog.FileName);
+
+                    // ``new Bitmap(path)`` keeps the file locked for the
+                    // lifetime of the bitmap. Read into memory and clone so
+                    // the user can move/delete the original file freely.
+                    using (var loaded = new Bitmap(openFileDialog.FileName))
+                    {
+                        _uploadedImage = new Bitmap(loaded);
+                    }
                     pictureBoxInput.Image = _uploadedImage;
 
                     UpdateStatus("Image loaded. Select profile and click Convert.", Color.Blue);

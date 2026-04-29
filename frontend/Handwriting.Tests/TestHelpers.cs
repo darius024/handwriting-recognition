@@ -83,10 +83,14 @@ namespace Handwriting.Tests
         public static Bitmap Base64ToBitmap(string base64)
         {
             byte[] imageBytes = Convert.FromBase64String(base64);
-            
+
+            // ``Bitmap`` retains a reference to the underlying stream for the
+            // lifetime of the image, so we copy the decoded bitmap and let
+            // the stream/temporary bitmap be disposed by the ``using`` blocks.
             using (var memoryStream = new MemoryStream(imageBytes))
+            using (var loaded = new Bitmap(memoryStream))
             {
-                return new Bitmap(memoryStream);
+                return new Bitmap(loaded);
             }
         }
 
