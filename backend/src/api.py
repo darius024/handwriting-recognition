@@ -54,12 +54,49 @@ app.config['JSON_SORT_KEYS'] = False
 # =============================================================================
 # GLOBAL STATE
 # =============================================================================
+#
+# The Flask development server is single-process but multi-threaded, and any
+# production WSGI server (gunicorn ``--threads``, waitress, etc.) is also
+# multi-threaded. Both global tables below are mutated from request handlers
+# *and* from a background training thread, so every read/write goes through
+# a lock to keep them consistent.
 
-# Training status tracking
+_training_status_lock = threading.Lock()
+_recognizers_lock = threading.Lock()
+
+# Training status tracking — keyed by username.
 training_status: Dict[str, Dict[str, Any]] = {}
 
-# Loaded recognizers cache
+# Loaded recognizers cache — keyed by username.
 recognizers: Dict[str, HandwritingRecognizer] = {}
+
+
+def _set_training_status(username: str, status: Dict[str, Any]) -> None:
+    """Atomically replace the status entry for ``username``."""
+    with _training_status_lock:
+        training_status[username] = status
+
+
+def _update_training_status(username: str, updates: Dict[str, Any]) -> None:
+    """Atomically merge ``updates`` into the existing status entry."""
+    with _training_status_lock:
+        if username in training_status:
+            training_status[username].update(updates)
+        else:
+            training_status[username] = dict(updates)
+
+
+def _get_training_status(username: str) -> Optional[Dict[str, Any]]:
+    """Return a defensive copy of the status entry, or ``None``."""
+    with _training_status_lock:
+        entry = training_status.get(username)
+        return dict(entry) if entry is not None else None
+
+
+def _invalidate_recognizer(username: str) -> None:
+    """Drop a cached recognizer (e.g. after retraining)."""
+    with _recognizers_lock:
+        recognizers.pop(username, None)
 
 
 # =============================================================================
@@ -134,26 +171,33 @@ def save_image(image: np.ndarray, path: Path):
 
 
 def get_recognizer(username: str) -> Optional[HandwritingRecognizer]:
-    """Get or load a recognizer for a user."""
-    if username in recognizers:
-        return recognizers[username]
-    
-    model_dir = get_user_model_dir(username)
-    model_path = model_dir / 'best_model.keras'
-    
-    if not model_path.exists():
-        return None
-    
-    try:
-        recognizer = HandwritingRecognizer(
-            model_path=str(model_path),
-            labels_path=str(model_dir / 'labels.json')
-        )
-        recognizers[username] = recognizer
-        return recognizer
-    except Exception as e:
-        print(f"Error loading model for {username}: {e}")
-        return None
+    """Get or load a recognizer for a user.
+
+    The cache is shared between request threads, so we hold a lock for the
+    full check-or-load to ensure two simultaneous predictions for the same
+    user do not each pay the cost of loading the model.
+    """
+    with _recognizers_lock:
+        cached = recognizers.get(username)
+        if cached is not None:
+            return cached
+
+        model_dir = get_user_model_dir(username)
+        model_path = model_dir / 'best_model.keras'
+
+        if not model_path.exists():
+            return None
+
+        try:
+            recognizer = HandwritingRecognizer(
+                model_path=str(model_path),
+                labels_path=str(model_dir / 'labels.json')
+            )
+            recognizers[username] = recognizer
+            return recognizer
+        except Exception as exc:
+            print(f"Error loading model for {username}: {exc}")
+            return None
 
 
 # =============================================================================
@@ -290,17 +334,17 @@ def get_user_samples(username: str):
 def run_training_pipeline(username: str, samples_per_char: int = 200, epochs: int = 50):
     """Background training pipeline."""
     try:
-        training_status[username] = {
+        _set_training_status(username, {
             'status': 'generating_dataset',
             'progress': 0,
             'message': 'Generating augmented dataset...',
             'started_at': datetime.now().isoformat()
-        }
-        
+        })
+
         # Step 1: Generate dataset
         source_dir = get_user_raw_dir(username)
         output_dir = get_user_dataset_dir(username)
-        
+
         generator = DatasetGenerator(
             source_dir=str(source_dir),
             output_dir=str(output_dir),
@@ -308,10 +352,10 @@ def run_training_pipeline(username: str, samples_per_char: int = 200, epochs: in
             target_size=(64, 64),
             grayscale=True
         )
-        
+
         stats = generator.generate(show_progress=False)
-        
-        training_status[username].update({
+
+        _update_training_status(username, {
             'status': 'training',
             'progress': 30,
             'message': f'Training model on {stats["total_samples"]} samples...',
@@ -320,10 +364,10 @@ def run_training_pipeline(username: str, samples_per_char: int = 200, epochs: in
                 'num_classes': stats['num_classes']
             }
         })
-        
+
         # Step 2: Train model
         model_dir = get_user_model_dir(username)
-        
+
         results = train_model(
             dataset_dir=str(output_dir),
             output_dir=str(model_dir),
@@ -332,12 +376,12 @@ def run_training_pipeline(username: str, samples_per_char: int = 200, epochs: in
             batch_size=32,
             learning_rate=1e-3,
         )
-        
-        # Clear cached recognizer if exists
-        if username in recognizers:
-            del recognizers[username]
-        
-        training_status[username].update({
+
+        # Drop any previously cached recognizer; the next prediction will
+        # re-load the freshly trained weights.
+        _invalidate_recognizer(username)
+
+        _update_training_status(username, {
             'status': 'completed',
             'progress': 100,
             'message': 'Training completed successfully!',
@@ -348,15 +392,15 @@ def run_training_pipeline(username: str, samples_per_char: int = 200, epochs: in
                 'model_path': results['model_path']
             }
         })
-    
-    except Exception as e:
+
+    except Exception as exc:
         traceback.print_exc()
-        training_status[username] = {
+        _set_training_status(username, {
             'status': 'error',
             'progress': 0,
-            'message': f'Training failed: {str(e)}',
-            'error': str(e)
-        }
+            'message': f'Training failed: {str(exc)}',
+            'error': str(exc)
+        })
 
 
 @app.route('/api/train', methods=['POST'])
@@ -388,12 +432,13 @@ def start_training():
             return jsonify({'error': f'No samples found for user {username}'}), 404
         
         # Check if already training
-        if username in training_status:
-            status = training_status[username].get('status')
+        existing = _get_training_status(username)
+        if existing is not None:
+            status = existing.get('status')
             if status in ['generating_dataset', 'training']:
                 return jsonify({
                     'error': f'Training already in progress for {username}',
-                    'status': training_status[username]
+                    'status': existing
                 }), 409
         
         # Start training in background
@@ -422,7 +467,8 @@ def get_training_status(username: str):
         return jsonify({'error': error}), 400
     username = username.strip()
 
-    if username not in training_status:
+    snapshot = _get_training_status(username)
+    if snapshot is None:
         # Check if model exists
         model_path = get_user_model_dir(username) / 'best_model.keras'
         if model_path.exists():
@@ -438,10 +484,10 @@ def get_training_status(username: str):
             'message': 'Training has not been started',
             'model_exists': False
         })
-    
+
     return jsonify({
         'username': username,
-        **training_status[username]
+        **snapshot
     })
 
 
