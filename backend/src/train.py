@@ -304,10 +304,11 @@ def train(
     print(f"      Test Top-3 Accuracy: {test_metrics['top3_accuracy']:.4f}")
     print(f"      Test Top-5 Accuracy: {test_metrics['top5_accuracy']:.4f}")
     
-    # Save final model
-    final_model_path = output_path / 'final_model.keras'
-    model.save(final_model_path)
-    print(f"\n      Final model saved to: {final_model_path}")
+    # The best checkpoint (saved by ModelCheckpoint above) is the artifact
+    # consumed at inference time. ``EarlyStopping(restore_best_weights=True)``
+    # already rewinds the in-memory weights to that state, so a separate
+    # "final" snapshot would just duplicate the best checkpoint.
+    final_model_path = output_path / 'best_model.keras'
     
     # Save label mapping
     labels_path = output_path / 'labels.json'
@@ -354,8 +355,7 @@ def train(
     print(f"  Top-3 Accuracy:    {test_metrics['top3_accuracy']*100:.2f}%")
     print(f"  Top-5 Accuracy:    {test_metrics['top5_accuracy']*100:.2f}%")
     print(f"\nOutput files:")
-    print(f"  Model:             {final_model_path}")
-    print(f"  Best checkpoint:   {output_path / 'best_model.keras'}")
+    print(f"  Best checkpoint:   {final_model_path}")
     print(f"  Labels:            {labels_path}")
     print(f"  Config:            {config_path}")
     print(f"  Training log:      {output_path / 'training_log.csv'}")
