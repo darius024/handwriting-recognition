@@ -20,6 +20,7 @@ import io
 import re
 import json
 import base64
+import binascii
 import threading
 import traceback
 from datetime import datetime
@@ -44,11 +45,39 @@ from .config import BACKEND_ROOT, RAW_DATA_DIR, PROCESSED_DATA_DIR, MODELS_DIR
 # =============================================================================
 
 app = Flask(__name__)
-CORS(app)  # Enable CORS for frontend communication
+
+# CORS: by default we restrict origins to localhost. Operators that need to
+# expose the API to a different origin can set the ``HANDWRITING_CORS_ORIGINS``
+# environment variable to a comma-separated list (or ``*`` to disable the
+# allow-list entirely).
+_cors_origins_env = os.environ.get('HANDWRITING_CORS_ORIGINS')
+if _cors_origins_env is None:
+    _cors_origins = [
+        'http://localhost',
+        'http://127.0.0.1',
+        'http://localhost:5000',
+        'http://127.0.0.1:5000',
+    ]
+elif _cors_origins_env.strip() == '*':
+    _cors_origins = '*'
+else:
+    _cors_origins = [
+        origin.strip()
+        for origin in _cors_origins_env.split(',')
+        if origin.strip()
+    ]
+CORS(app, resources={r'/api/*': {'origins': _cors_origins}})
 
 # Configuration
 app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB max upload
 app.config['JSON_SORT_KEYS'] = False
+
+# Per-image cap for ``decode_base64_image`` — protects against memory
+# exhaustion when a client sends a base64 payload that is small over the wire
+# but expands into a huge raw image. Tunable via env var for test harnesses.
+_MAX_DECODED_IMAGE_BYTES = int(
+    os.environ.get('HANDWRITING_MAX_IMAGE_BYTES', 10 * 1024 * 1024)
+)
 
 
 # =============================================================================
@@ -149,18 +178,34 @@ def get_user_model_dir(username: str) -> Path:
 
 
 def decode_base64_image(base64_string: str) -> np.ndarray:
-    """Decode a base64 image string to numpy array."""
+    """Decode a base64 image string to a numpy array.
+
+    Raises:
+        ValueError: if the payload is missing, malformed, larger than
+            :data:`_MAX_DECODED_IMAGE_BYTES`, or cannot be decoded as an image.
+    """
+    if not base64_string or not isinstance(base64_string, str):
+        raise ValueError('Image payload is required')
+
     # Remove data URL prefix if present
     if ',' in base64_string:
-        base64_string = base64_string.split(',')[1]
-    
-    # Decode base64
-    image_bytes = base64.b64decode(base64_string)
-    
-    # Convert to numpy array
-    nparr = np.frombuffer(image_bytes, np.uint8)
-    image = cv2.imdecode(nparr, cv2.IMREAD_UNCHANGED)
-    
+        base64_string = base64_string.split(',', 1)[1]
+
+    try:
+        image_bytes = base64.b64decode(base64_string, validate=False)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError(f'Invalid base64 image payload: {exc}') from exc
+
+    if len(image_bytes) > _MAX_DECODED_IMAGE_BYTES:
+        raise ValueError(
+            f'Image payload exceeds the {_MAX_DECODED_IMAGE_BYTES}-byte limit'
+        )
+
+    image_bytes_array = np.frombuffer(image_bytes, np.uint8)
+    image = cv2.imdecode(image_bytes_array, cv2.IMREAD_UNCHANGED)
+    if image is None:
+        raise ValueError('Could not decode image bytes')
+
     return image
 
 
@@ -514,21 +559,26 @@ def predict_character():
             data = request.get_json()
             username = data.get('username')
             image_data = data.get('image')
-            
+
             if not image_data:
                 return jsonify({'error': 'Image is required'}), 400
-            
-            image = decode_base64_image(image_data)
+
+            try:
+                image = decode_base64_image(image_data)
+            except ValueError as exc:
+                return jsonify({'error': str(exc)}), 400
         else:
             username = request.form.get('username')
             file = request.files.get('image')
-            
+
             if not file:
                 return jsonify({'error': 'Image file is required'}), 400
-            
+
             file_bytes = file.read()
             nparr = np.frombuffer(file_bytes, np.uint8)
             image = cv2.imdecode(nparr, cv2.IMREAD_UNCHANGED)
+            if image is None:
+                return jsonify({'error': 'Could not decode uploaded image'}), 400
 
         is_valid, error = validate_username(username)
         if not is_valid:
@@ -574,21 +624,26 @@ def predict_text():
             data = request.get_json()
             username = data.get('username')
             image_data = data.get('image')
-            
+
             if not image_data:
                 return jsonify({'error': 'Image is required'}), 400
-            
-            image = decode_base64_image(image_data)
+
+            try:
+                image = decode_base64_image(image_data)
+            except ValueError as exc:
+                return jsonify({'error': str(exc)}), 400
         else:
             username = request.form.get('username')
             file = request.files.get('image')
-            
+
             if not file:
                 return jsonify({'error': 'Image file is required'}), 400
-            
+
             file_bytes = file.read()
             nparr = np.frombuffer(file_bytes, np.uint8)
             image = cv2.imdecode(nparr, cv2.IMREAD_UNCHANGED)
+            if image is None:
+                return jsonify({'error': 'Could not decode uploaded image'}), 400
 
         is_valid, error = validate_username(username)
         if not is_valid:
@@ -822,7 +877,7 @@ def health_check():
 # MAIN
 # =============================================================================
 
-def run_server(host: str = '0.0.0.0', port: int = 5000, debug: bool = False):
+def run_server(host: str = '127.0.0.1', port: int = 5000, debug: bool = False):
     """Run the Flask server."""
     print("=" * 60)
     print("HANDWRITING RECOGNITION API SERVER v2.1")
@@ -849,7 +904,7 @@ if __name__ == '__main__':
     import argparse
     
     parser = argparse.ArgumentParser(description='Run the Handwriting Recognition API server')
-    parser.add_argument('--host', default='0.0.0.0', help='Host to bind to')
+    parser.add_argument('--host', default='127.0.0.1', help='Host to bind to')
     parser.add_argument('--port', '-p', type=int, default=5000, help='Port to listen on')
     parser.add_argument('--debug', action='store_true', help='Enable debug mode')
     
